@@ -4,6 +4,32 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>TALC Tourism Analyzer - Butler's Tourism Area Life Cycle</title>
+    <meta name="description" content="Explore Butler's Tourism Area Life Cycle (TALC) theory through an interactive world map of 800+ destinations, historical stage timelines, case studies, and data visualizations.">
+
+    <!-- Open Graph / social sharing -->
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="TALC Tourism Analyzer - Butler's Tourism Area Life Cycle">
+    <meta property="og:description" content="Interactive map and analysis of 800+ tourist destinations across the seven TALC stages, from Exploration to Rejuvenation.">
+    <meta property="og:site_name" content="TALC Tourism Analyzer">
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="TALC Tourism Analyzer">
+    <meta name="twitter:description" content="Explore Butler's Tourism Area Life Cycle theory through interactive mapping of destinations worldwide.">
+
+    <!-- Structured data -->
+    <script type="application/ld+json">
+    {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "TALC Tourism Analyzer",
+        "description": "Interactive visualization of Butler's Tourism Area Life Cycle theory with 800+ destinations worldwide.",
+        "applicationCategory": "EducationalApplication",
+        "operatingSystem": "Any",
+        "offers": {
+            "@type": "Offer",
+            "price": "0"
+        }
+    }
+    </script>
 
     <!-- Leaflet.js CSS -->
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
@@ -26,6 +52,7 @@
             <nav class="main-nav">
                 <a href="#theory" class="nav-link">Theory</a>
                 <a href="#map-section" class="nav-link">Explore Map</a>
+                <a href="#trip-finder" class="nav-link">Trip Finder</a>
                 <a href="#analysis" class="nav-link">Analysis</a>
                 <a href="#stages" class="nav-link">Stages</a>
             </nav>
@@ -35,9 +62,9 @@
     <!-- Hero Section -->
     <section class="hero">
         <div class="hero-content">
-            <h2>Understanding Tourism Destination Evolution</h2>
-            <p>Explore Richard Butler's Tourism Area Life Cycle (TALC) theory through interactive mapping and analysis of destinations worldwide.</p>
-            <a href="#map-section" class="cta-button">Explore Destinations</a>
+            <h2>Find Your Next Trip Before Everyone Else Does</h2>
+            <p>Discover where 800+ destinations sit in their tourism life cycle — from untouched gems to comeback stories — and find the ones within reach of your home airport.</p>
+            <a href="#trip-finder" class="cta-button">Find My Next Trip</a>
         </div>
         <div class="hero-curve">
             <canvas id="heroChart"></canvas>
@@ -316,6 +343,44 @@
     </section>
 
     <!-- Analysis Section -->
+    <!-- Trip Finder Section -->
+    <section id="trip-finder" class="trip-finder-section">
+        <div class="container">
+            <h2 class="section-title">Trip Finder</h2>
+            <p class="trip-finder-intro">Pick your home airport, how far you're willing to fly, and the kind of trip you want — we'll surface destinations worth a look.</p>
+
+            <div class="trip-finder-controls">
+                <div class="control-group">
+                    <label for="departureSelect">Flying from</label>
+                    <select id="departureSelect"></select>
+                </div>
+                <div class="control-group">
+                    <label for="flightTimeSelect">Max travel time</label>
+                    <select id="flightTimeSelect">
+                        <option value="all">Any distance</option>
+                        <option value="3">Under ~3h flight</option>
+                        <option value="6">Under ~6h flight</option>
+                        <option value="9">Under ~9h flight</option>
+                        <option value="far">Far-flung (9h+)</option>
+                    </select>
+                </div>
+                <div class="control-group">
+                    <label for="travelStyleSelect">Travel style</label>
+                    <select id="travelStyleSelect">
+                        <option value="all">Surprise me</option>
+                        <option value="early">Before the crowds</option>
+                        <option value="rising">Rising stars</option>
+                        <option value="established">Established favorites</option>
+                        <option value="comeback">Comeback stories</option>
+                    </select>
+                </div>
+            </div>
+
+            <div id="tripFinderSummary" class="trip-finder-summary"></div>
+            <div id="tripFinderResults" class="trip-finder-results"></div>
+        </div>
+    </section>
+
     <section id="analysis" class="analysis-section">
         <div class="container">
             <h2 class="section-title">TALC Distribution Analysis</h2>

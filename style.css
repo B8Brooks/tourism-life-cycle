@@ -340,14 +340,6 @@ ul {
     height: 5px;
 }
 
-.stage-card.exploration::before { background: var(--exploration-color); }
-.stage-card.involvement::before { background: var(--involvement-color); }
-.stage-card.development::before { background: var(--development-color); }
-.stage-card.consolidation::before { background: var(--consolidation-color); }
-.stage-card.stagnation::before { background: var(--stagnation-color); }
-.stage-card.decline::before { background: var(--decline-color); }
-.stage-card.rejuvenation::before { background: var(--rejuvenation-color); }
-
 .stage-card:hover {
     transform: translateY(-5px);
     box-shadow: var(--shadow-lg);
@@ -369,14 +361,6 @@ ul {
     border-radius: 2px;
     margin-bottom: 15px;
 }
-
-.stage-card.exploration .stage-indicator { background: var(--exploration-color); }
-.stage-card.involvement .stage-indicator { background: var(--involvement-color); }
-.stage-card.development .stage-indicator { background: var(--development-color); }
-.stage-card.consolidation .stage-indicator { background: var(--consolidation-color); }
-.stage-card.stagnation .stage-indicator { background: var(--stagnation-color); }
-.stage-card.decline .stage-indicator { background: var(--decline-color); }
-.stage-card.rejuvenation .stage-indicator { background: var(--rejuvenation-color); }
 
 .stage-card p {
     color: var(--text-light);
@@ -477,6 +461,25 @@ ul {
     z-index: 1;
 }
 
+.map-status {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(255, 255, 255, 0.85);
+    border-radius: 15px;
+    font-weight: 600;
+    font-size: 1.1rem;
+    z-index: 1100;
+    text-align: center;
+    padding: 20px;
+}
+
+.map-error {
+    color: #c0392b;
+}
+
 .map-legend {
     width: 200px;
     background: var(--card-background);
@@ -520,14 +523,6 @@ ul {
     border-radius: 50%;
     flex-shrink: 0;
 }
-
-.legend-color.exploration { background: var(--exploration-color); }
-.legend-color.involvement { background: var(--involvement-color); }
-.legend-color.development { background: var(--development-color); }
-.legend-color.consolidation { background: var(--consolidation-color); }
-.legend-color.stagnation { background: var(--stagnation-color); }
-.legend-color.decline { background: var(--decline-color); }
-.legend-color.rejuvenation { background: var(--rejuvenation-color); }
 
 .legend-item span:last-child {
     font-size: 0.9rem;
@@ -733,14 +728,6 @@ ul {
     margin-bottom: 15px;
 }
 
-.modal-stage .stage-badge.exploration { background: var(--exploration-color); }
-.modal-stage .stage-badge.involvement { background: var(--involvement-color); }
-.modal-stage .stage-badge.development { background: var(--development-color); }
-.modal-stage .stage-badge.consolidation { background: var(--consolidation-color); }
-.modal-stage .stage-badge.stagnation { background: var(--stagnation-color); }
-.modal-stage .stage-badge.decline { background: var(--decline-color); }
-.modal-stage .stage-badge.rejuvenation { background: var(--rejuvenation-color); }
-
 .modal-description {
     line-height: 1.7;
     color: var(--text-color);
@@ -790,14 +777,6 @@ ul {
     font-weight: 600;
     color: white;
 }
-
-.popup-phase.exploration { background: var(--exploration-color); }
-.popup-phase.involvement { background: var(--involvement-color); }
-.popup-phase.development { background: var(--development-color); }
-.popup-phase.consolidation { background: var(--consolidation-color); }
-.popup-phase.stagnation { background: var(--stagnation-color); }
-.popup-phase.decline { background: var(--decline-color); }
-.popup-phase.rejuvenation { background: var(--rejuvenation-color); }
 
 .popup-content .popup-details {
     margin-top: 10px;
@@ -886,6 +865,34 @@ ul {
 
     .analysis-grid {
         grid-template-columns: 1fr;
+    }
+}
+
+/* Tablet: smooth the gap between the 992px and 768px layouts */
+@media (max-width: 900px) {
+    #map {
+        height: 500px;
+    }
+
+    .map-controls {
+        gap: 15px;
+    }
+
+    .control-group {
+        flex: 1 1 45%;
+    }
+
+    .control-group select,
+    .search-wrapper {
+        width: 100%;
+    }
+
+    .map-stats {
+        gap: 20px;
+    }
+
+    .case-studies-grid {
+        grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
     }
 }
 
@@ -1185,14 +1192,6 @@ ul {
     color: white;
 }
 
-.modal-children .child-phase.exploration { background: var(--exploration-color); }
-.modal-children .child-phase.involvement { background: var(--involvement-color); color: #333; }
-.modal-children .child-phase.development { background: var(--development-color); }
-.modal-children .child-phase.consolidation { background: var(--consolidation-color); }
-.modal-children .child-phase.stagnation { background: var(--stagnation-color); }
-.modal-children .child-phase.decline { background: var(--decline-color); }
-.modal-children .child-phase.rejuvenation { background: var(--rejuvenation-color); }
-
 /* Country markers - pulsing effect */
 .country-marker {
     animation: countryPulse 2s infinite;
@@ -1464,14 +1463,6 @@ ul {
     color: white;
 }
 
-.watch-item-phase.exploration { background: var(--exploration-color); }
-.watch-item-phase.involvement { background: var(--involvement-color); color: #333; }
-.watch-item-phase.development { background: var(--development-color); }
-.watch-item-phase.consolidation { background: var(--consolidation-color); }
-.watch-item-phase.stagnation { background: var(--stagnation-color); }
-.watch-item-phase.decline { background: var(--decline-color); }
-.watch-item-phase.rejuvenation { background: var(--rejuvenation-color); }
-
 .watch-item-remove {
     background: none;
     border: none;
@@ -1668,14 +1659,6 @@ ul {
     color: white;
 }
 
-.similar-phase.exploration { background: var(--exploration-color); }
-.similar-phase.involvement { background: var(--involvement-color); color: #333; }
-.similar-phase.development { background: var(--development-color); }
-.similar-phase.consolidation { background: var(--consolidation-color); }
-.similar-phase.stagnation { background: var(--stagnation-color); }
-.similar-phase.decline { background: var(--decline-color); }
-.similar-phase.rejuvenation { background: var(--rejuvenation-color); }
-
 /* ===== Case Studies Section ===== */
 .case-studies-section {
     padding: var(--section-padding);
@@ -1755,14 +1738,6 @@ ul {
     letter-spacing: 0.5px;
 }
 
-.case-study-stage.exploration { background: var(--exploration-color); }
-.case-study-stage.involvement { background: var(--involvement-color); color: #333; }
-.case-study-stage.development { background: var(--development-color); }
-.case-study-stage.consolidation { background: var(--consolidation-color); }
-.case-study-stage.stagnation { background: var(--stagnation-color); }
-.case-study-stage.decline { background: var(--decline-color); }
-.case-study-stage.rejuvenation { background: var(--rejuvenation-color); }
-
 .case-study-content {
     padding: 20px;
 }
@@ -1837,14 +1812,6 @@ ul {
     color: white;
 }
 
-.case-study-stage-badge.exploration { background: var(--exploration-color); }
-.case-study-stage-badge.involvement { background: var(--involvement-color); color: #333; }
-.case-study-stage-badge.development { background: var(--development-color); }
-.case-study-stage-badge.consolidation { background: var(--consolidation-color); }
-.case-study-stage-badge.stagnation { background: var(--stagnation-color); }
-.case-study-stage-badge.decline { background: var(--decline-color); }
-.case-study-stage-badge.rejuvenation { background: var(--rejuvenation-color); }
-
 /* Timeline in Case Study */
 .case-study-timeline {
     margin-bottom: 30px;
@@ -1895,13 +1862,6 @@ ul {
     box-shadow: 0 0 0 2px var(--border-color);
 }
 
-.timeline-marker.exploration { background: var(--exploration-color); }
-.timeline-marker.involvement { background: var(--involvement-color); }
-.timeline-marker.development { background: var(--development-color); }
-.timeline-marker.consolidation { background: var(--consolidation-color); }
-.timeline-marker.stagnation { background: var(--stagnation-color); }
-.timeline-marker.decline { background: var(--decline-color); }
-.timeline-marker.rejuvenation { background: var(--rejuvenation-color); }
 .timeline-marker.collapse { background: #333; }
 .timeline-marker.rebuilding { background: #27ae60; }
 .timeline-marker.mixed { background: linear-gradient(135deg, var(--exploration-color), var(--consolidation-color)); }
@@ -1927,13 +1887,6 @@ ul {
     color: white;
 }
 
-.timeline-stage.exploration { background: var(--exploration-color); }
-.timeline-stage.involvement { background: var(--involvement-color); color: #333; }
-.timeline-stage.development { background: var(--development-color); }
-.timeline-stage.consolidation { background: var(--consolidation-color); }
-.timeline-stage.stagnation { background: var(--stagnation-color); }
-.timeline-stage.decline { background: var(--decline-color); }
-.timeline-stage.rejuvenation { background: var(--rejuvenation-color); }
 .timeline-stage.collapse { background: #333; }
 .timeline-stage.rebuilding { background: #27ae60; }
 .timeline-stage.mixed { background: linear-gradient(135deg, var(--exploration-color), var(--consolidation-color)); }
@@ -2132,14 +2085,6 @@ ul {
     white-space: nowrap;
 }
 
-.autocomplete-phase.exploration { background: var(--exploration-color); }
-.autocomplete-phase.involvement { background: var(--involvement-color); color: #333; }
-.autocomplete-phase.development { background: var(--development-color); }
-.autocomplete-phase.consolidation { background: var(--consolidation-color); }
-.autocomplete-phase.stagnation { background: var(--stagnation-color); }
-.autocomplete-phase.decline { background: var(--decline-color); }
-.autocomplete-phase.rejuvenation { background: var(--rejuvenation-color); }
-
 /* ===== Enhanced Modal - Characteristics ===== */
 .modal-characteristics {
     margin-top: 20px;
@@ -2304,5 +2249,309 @@ ul {
     .autocomplete-phase {
         font-size: 0.65rem;
         padding: 3px 8px;
+    }
+}
+
+/* ===== Stage Color Utilities =====
+   Single source of truth for stage-colored elements.
+   Add new stage-colored components to these selector lists. */
+
+.stage-card.exploration::before,
+.stage-card.exploration .stage-indicator,
+.legend-color.exploration,
+.modal-stage .stage-badge.exploration,
+.popup-phase.exploration,
+.modal-children .child-phase.exploration,
+.watch-item-phase.exploration,
+.similar-phase.exploration,
+.case-study-stage.exploration,
+.case-study-stage-badge.exploration,
+.timeline-marker.exploration,
+.timeline-stage.exploration,
+.autocomplete-phase.exploration,
+.trip-card-stage.exploration {
+    background: var(--exploration-color);
+}
+
+.stage-card.involvement::before,
+.stage-card.involvement .stage-indicator,
+.legend-color.involvement,
+.modal-stage .stage-badge.involvement,
+.popup-phase.involvement,
+.modal-children .child-phase.involvement,
+.watch-item-phase.involvement,
+.similar-phase.involvement,
+.case-study-stage.involvement,
+.case-study-stage-badge.involvement,
+.timeline-marker.involvement,
+.timeline-stage.involvement,
+.autocomplete-phase.involvement,
+.trip-card-stage.involvement {
+    background: var(--involvement-color);
+}
+
+.stage-card.development::before,
+.stage-card.development .stage-indicator,
+.legend-color.development,
+.modal-stage .stage-badge.development,
+.popup-phase.development,
+.modal-children .child-phase.development,
+.watch-item-phase.development,
+.similar-phase.development,
+.case-study-stage.development,
+.case-study-stage-badge.development,
+.timeline-marker.development,
+.timeline-stage.development,
+.autocomplete-phase.development,
+.trip-card-stage.development {
+    background: var(--development-color);
+}
+
+.stage-card.consolidation::before,
+.stage-card.consolidation .stage-indicator,
+.legend-color.consolidation,
+.modal-stage .stage-badge.consolidation,
+.popup-phase.consolidation,
+.modal-children .child-phase.consolidation,
+.watch-item-phase.consolidation,
+.similar-phase.consolidation,
+.case-study-stage.consolidation,
+.case-study-stage-badge.consolidation,
+.timeline-marker.consolidation,
+.timeline-stage.consolidation,
+.autocomplete-phase.consolidation,
+.trip-card-stage.consolidation {
+    background: var(--consolidation-color);
+}
+
+.stage-card.stagnation::before,
+.stage-card.stagnation .stage-indicator,
+.legend-color.stagnation,
+.modal-stage .stage-badge.stagnation,
+.popup-phase.stagnation,
+.modal-children .child-phase.stagnation,
+.watch-item-phase.stagnation,
+.similar-phase.stagnation,
+.case-study-stage.stagnation,
+.case-study-stage-badge.stagnation,
+.timeline-marker.stagnation,
+.timeline-stage.stagnation,
+.autocomplete-phase.stagnation,
+.trip-card-stage.stagnation {
+    background: var(--stagnation-color);
+}
+
+.stage-card.decline::before,
+.stage-card.decline .stage-indicator,
+.legend-color.decline,
+.modal-stage .stage-badge.decline,
+.popup-phase.decline,
+.modal-children .child-phase.decline,
+.watch-item-phase.decline,
+.similar-phase.decline,
+.case-study-stage.decline,
+.case-study-stage-badge.decline,
+.timeline-marker.decline,
+.timeline-stage.decline,
+.autocomplete-phase.decline,
+.trip-card-stage.decline {
+    background: var(--decline-color);
+}
+
+.stage-card.rejuvenation::before,
+.stage-card.rejuvenation .stage-indicator,
+.legend-color.rejuvenation,
+.modal-stage .stage-badge.rejuvenation,
+.popup-phase.rejuvenation,
+.modal-children .child-phase.rejuvenation,
+.watch-item-phase.rejuvenation,
+.similar-phase.rejuvenation,
+.case-study-stage.rejuvenation,
+.case-study-stage-badge.rejuvenation,
+.timeline-marker.rejuvenation,
+.timeline-stage.rejuvenation,
+.autocomplete-phase.rejuvenation,
+.trip-card-stage.rejuvenation {
+    background: var(--rejuvenation-color);
+}
+
+/* Involvement (yellow) badges need dark text for contrast */
+.modal-children .child-phase.involvement,
+.watch-item-phase.involvement,
+.similar-phase.involvement,
+.case-study-stage.involvement,
+.case-study-stage-badge.involvement,
+.timeline-stage.involvement,
+.autocomplete-phase.involvement,
+.trip-card-stage.involvement {
+    color: #333;
+}
+
+/* ===== Trip Finder ===== */
+.trip-finder-section {
+    padding: 80px 0;
+    background: var(--card-background);
+}
+
+.trip-finder-intro {
+    text-align: center;
+    color: var(--text-light);
+    max-width: 640px;
+    margin: -20px auto 30px;
+}
+
+.trip-finder-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px;
+    justify-content: center;
+    margin-bottom: 25px;
+}
+
+.trip-finder-summary {
+    text-align: center;
+    color: var(--text-light);
+    font-size: 0.95rem;
+    margin-bottom: 25px;
+    min-height: 1.2em;
+}
+
+.trip-finder-results {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 25px;
+}
+
+.trip-card {
+    background: var(--background-color, #f8f9fa);
+    border-radius: 15px;
+    padding: 25px;
+    box-shadow: var(--shadow-sm);
+    cursor: pointer;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.trip-card:hover {
+    transform: translateY(-4px);
+    box-shadow: var(--shadow-md);
+}
+
+.trip-card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+}
+
+.trip-card h3 {
+    font-size: 1.15rem;
+    margin: 0;
+}
+
+.trip-card-country {
+    color: var(--text-light);
+    font-size: 0.9rem;
+    margin: 4px 0 12px;
+}
+
+.trip-card-stage {
+    display: inline-block;
+    color: white;
+    font-size: 0.75rem;
+    font-weight: 600;
+    padding: 4px 12px;
+    border-radius: 20px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.trip-card-framing {
+    font-size: 0.95rem;
+    margin: 12px 0 8px;
+}
+
+.trip-card-travel {
+    color: var(--text-light);
+    font-size: 0.9rem;
+    margin-bottom: 15px;
+}
+
+.trip-card-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.trip-card-map-btn {
+    background: var(--accent-color);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    padding: 8px 16px;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: background 0.2s ease;
+}
+
+.trip-card-map-btn:hover {
+    background: var(--primary-color);
+}
+
+.trip-card-details-hint {
+    color: var(--text-light);
+    font-size: 0.75rem;
+}
+
+.nonstop-badge {
+    display: inline-block;
+    background: var(--accent-color);
+    color: white;
+    font-size: 0.7rem;
+    font-weight: 600;
+    padding: 3px 10px;
+    border-radius: 20px;
+    white-space: nowrap;
+}
+
+.trip-finder-empty {
+    text-align: center;
+    color: var(--text-light);
+    padding: 40px 0;
+}
+
+/* Travel framing in popups and modal */
+.popup-framing {
+    font-size: 0.85rem;
+    margin: 8px 0 2px;
+}
+
+.popup-travel {
+    color: var(--text-light);
+    font-size: 0.8rem;
+    margin: 2px 0 6px;
+}
+
+.modal-framing {
+    font-size: 1rem;
+    font-weight: 600;
+    margin: 10px 0;
+}
+
+.modal-getting-there {
+    background: var(--background-color, #f8f9fa);
+    border-radius: 10px;
+    padding: 15px 20px;
+    margin-top: 20px;
+    font-size: 0.95rem;
+}
+
+@media (max-width: 768px) {
+    .trip-finder-controls {
+        flex-direction: column;
+    }
+
+    .trip-finder-results {
+        grid-template-columns: 1fr;
     }
 }

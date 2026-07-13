@@ -107,6 +107,111 @@ const destinationCaseStudies = {
     'volcanoes national park': 'rwanda'
 };
 
+// ===== TRAVEL PLANNING DATA =====
+
+// US departure hubs for the Trip Finder
+const DEPARTURE_CITIES = [
+    { code: 'BOS', name: 'Boston', lat: 42.3656, lng: -71.0096 },
+    { code: 'JFK', name: 'New York', lat: 40.6413, lng: -73.7781 },
+    { code: 'IAD', name: 'Washington DC', lat: 38.9531, lng: -77.4565 },
+    { code: 'ATL', name: 'Atlanta', lat: 33.6407, lng: -84.4277 },
+    { code: 'MIA', name: 'Miami', lat: 25.7959, lng: -80.2870 },
+    { code: 'ORD', name: 'Chicago', lat: 41.9742, lng: -87.9073 },
+    { code: 'DFW', name: 'Dallas', lat: 32.8998, lng: -97.0403 },
+    { code: 'DEN', name: 'Denver', lat: 39.8561, lng: -104.6737 },
+    { code: 'SEA', name: 'Seattle', lat: 47.4502, lng: -122.3088 },
+    { code: 'LAX', name: 'Los Angeles', lat: 33.9416, lng: -118.4085 },
+    { code: 'SFO', name: 'San Francisco', lat: 37.6213, lng: -122.3790 }
+];
+
+let departureCity = DEPARTURE_CITIES[0]; // Boston by default
+
+// Destinations (and countries) with nonstop service from Boston Logan,
+// matched against lowercase CSV name/country values
+const BOS_NONSTOPS = new Set([
+    // Europe
+    'london', 'paris', 'dublin', 'edinburgh', 'reykjavik', 'iceland',
+    'amsterdam', 'lisbon', 'porto', 'madrid', 'barcelona', 'rome', 'milan',
+    'frankfurt', 'munich', 'zürich', 'geneva', 'vienna', 'copenhagen',
+    'athens', 'istanbul',
+    // Middle East & Asia
+    'dubai', 'doha', 'tel aviv', 'amman', 'tokyo',
+    // Americas & Caribbean
+    'cancún', 'mexico city', 'punta cana', 'aruba', 'bermuda', 'nassau',
+    'montego bay', 'san juan', 'panama city', 'bogotá'
+]);
+
+// Traveler-facing framing for each TALC stage
+const stageTravelFraming = {
+    exploration: '🧭 Untouched — for pioneers',
+    involvement: '🌱 Go now, before the crowds',
+    development: '📈 Rising star — improving fast',
+    consolidation: '🏖️ Established favorite — easy & reliable',
+    stagnation: '🏙️ Peak crowds — go off-season',
+    decline: '🕰️ Faded classic — bargains & nostalgia',
+    rejuvenation: '✨ Comeback story — reinvented'
+};
+
+// Great-circle distance in km
+function haversineKm(lat1, lng1, lat2, lng2) {
+    const toRad = deg => deg * Math.PI / 180;
+    const R = 6371;
+    const dLat = toRad(lat2 - lat1);
+    const dLng = toRad(lng2 - lng1);
+    const a = Math.sin(dLat / 2) ** 2 +
+              Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+// Rough flight time from distance: taxi/climb overhead + ~750 km/h average
+function estimateFlightHoursValue(km) {
+    return 0.5 + km / 750;
+}
+
+function formatFlightTime(km) {
+    const hours = estimateFlightHoursValue(km);
+    if (hours >= 12) return '12h+ flight (likely 1+ stops)';
+    const rounded = Math.round(hours * 2) / 2;
+    return `~${rounded % 1 === 0 ? rounded : rounded.toFixed(1)}h flight`;
+}
+
+// Does this destination have nonstop service from the current departure city?
+function hasNonstop(dest) {
+    if (departureCity.code !== 'BOS') return false;
+    return BOS_NONSTOPS.has(dest.name) || (dest.type === 'location' && BOS_NONSTOPS.has(dest.country));
+}
+
+// Distance/flight summary for a destination from the current departure city
+function getTravelInfo(dest) {
+    const km = haversineKm(departureCity.lat, departureCity.lng, dest.latitude, dest.longitude);
+    return {
+        km: km,
+        kmLabel: `${Math.round(km).toLocaleString('en-US')} km`,
+        timeLabel: formatFlightTime(km),
+        nonstop: hasNonstop(dest)
+    };
+}
+
+// HTML fragment describing travel from the current departure city
+function getTravelInfoHTML(dest) {
+    const travel = getTravelInfo(dest);
+    const nonstopBadge = travel.nonstop ? ' <span class="nonstop-badge">✈️ Nonstop from BOS</span>' : '';
+    return `${travel.timeLabel} · ${travel.kmLabel} from ${escapeHTML(departureCity.name)}${nonstopBadge}`;
+}
+
+function setDepartureCity(code) {
+    departureCity = DEPARTURE_CITIES.find(c => c.code === code) || DEPARTURE_CITIES[0];
+    try { localStorage.setItem('talcDepartureCity', departureCity.code); } catch (e) { /* private mode */ }
+}
+
+function loadDepartureCity() {
+    let stored = null;
+    try { stored = localStorage.getItem('talcDepartureCity'); } catch (e) { /* private mode */ }
+    if (stored) {
+        departureCity = DEPARTURE_CITIES.find(c => c.code === stored) || DEPARTURE_CITIES[0];
+    }
+}
+
 // Global variables
 let map;
 let allMarkers = [];
@@ -116,6 +221,25 @@ let stageDistributionChart = null;
 let regionalDistributionChart = null;
 let currentYear = 2024;
 let watchList = [];
+
+// Escape a string for safe interpolation into HTML (text or attribute context)
+function escapeHTML(str) {
+    return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+// Debounce utility
+function debounce(fn, delay) {
+    let timer;
+    return function(...args) {
+        clearTimeout(timer);
+        timer = setTimeout(() => fn.apply(this, args), delay);
+    };
+}
 
 // Year to column mapping for historical data
 const yearToColumn = {
@@ -130,6 +254,7 @@ const yearToColumn = {
 // Initialize the application
 document.addEventListener('DOMContentLoaded', function() {
     initMap();
+    initTripFinder();
     loadDestinations();
     initHeroChart();
     initTALCCurve();
@@ -144,6 +269,17 @@ function initMap() {
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
         maxZoom: 18
     }).addTo(map);
+
+    // Fill in the travel line when a popup opens, so it always
+    // reflects the currently selected departure city
+    map.on('popupopen', function(e) {
+        const el = e.popup.getElement().querySelector('.popup-travel');
+        if (!el) return;
+        const dest = allDestinations[parseInt(el.dataset.destIndex, 10)];
+        if (!dest) return;
+        const travel = getTravelInfo(dest);
+        el.textContent = `${travel.timeLabel} from ${departureCity.name}${travel.nonstop ? ' · Nonstop available' : ''}`;
+    });
 }
 
 // Create circle markers with stage-specific colors
@@ -176,21 +312,48 @@ function createMarker(lat, lng, phase, type) {
     }
 }
 
+// Map status overlay (loading / error states)
+function showMapStatus(message, isError) {
+    const mapEl = document.getElementById('map');
+    if (!mapEl) return;
+    let overlay = document.getElementById('mapStatusOverlay');
+    if (!overlay) {
+        overlay = document.createElement('div');
+        overlay.id = 'mapStatusOverlay';
+        mapEl.appendChild(overlay);
+    }
+    overlay.className = isError ? 'map-status map-error' : 'map-status map-loading';
+    overlay.textContent = message;
+}
+
+function hideMapStatus() {
+    const overlay = document.getElementById('mapStatusOverlay');
+    if (overlay) overlay.remove();
+}
+
 // Load and parse destinations from CSV
 function loadDestinations() {
+    showMapStatus('Loading destinations…', false);
     fetch('destinations.csv')
-        .then(response => response.text())
+        .then(response => {
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status} while fetching destinations.csv`);
+            }
+            return response.text();
+        })
         .then(csvText => {
             Papa.parse(csvText, {
                 header: true,
                 skipEmptyLines: true,
                 complete: function(results) {
                     processDestinations(results.data);
+                    hideMapStatus();
                 }
             });
         })
         .catch(error => {
             console.error('Error loading destinations:', error);
+            showMapStatus('Could not load destination data. Please refresh the page to try again.', true);
         });
 }
 
@@ -220,49 +383,13 @@ function processDestinations(data) {
         const parent = dest.parent || '';
         const justification = dest.justification || '';
 
-        if (isNaN(lat) || isNaN(lng)) return;
+        if (isNaN(lat) || isNaN(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) return;
 
         const marker = createMarker(lat, lng, phase, type);
 
-        // Build popup content
-        const typeLabel = type === 'country' ? '(Country)' : '';
-        const parentInfo = parent ? `<p class="popup-parent">Part of: <strong>${parent}</strong></p>` : '';
-
-        // For countries, show how many locations are within
-        let locationCount = '';
-        if (type === 'country') {
-            const childCount = data.filter(d => d.parent === dest.name).length;
-            if (childCount > 0) {
-                locationCount = `<p class="popup-locations">${childCount} locations tracked</p>`;
-            }
-        }
-
-        // Escape justification for use in onclick
-        const escapedJustification = justification.replace(/'/g, "\\'").replace(/"/g, '&quot;');
-
-        const popupContent = `
-            <div class="popup-content">
-                <h3>${dest.name} ${typeLabel}</h3>
-                <p class="popup-country">${country}</p>
-                ${parentInfo}
-                <span class="popup-phase ${phase.toLowerCase()}">${phase} Stage</span>
-                ${locationCount}
-                <p class="popup-details" onclick="showDestinationDetails('${dest.name.replace(/'/g, "\\'")}', '${country.replace(/'/g, "\\'")}', '${phase}', ${lat}, ${lng}, '${type}', '${parent.replace(/'/g, "\\'")}', '${escapedJustification}')">View Details</p>
-            </div>
-        `;
-
-        marker.bindPopup(popupContent);
-        marker.addTo(map);
-
-        // For country markers, add click to zoom
-        if (type === 'country') {
-            marker.on('click', function(e) {
-                map.setView([lat, lng], 7);
-            });
-        }
-
         const destData = {
             marker: marker,
+            destIndex: allDestinations.length,
             name: dest.name.toLowerCase(),
             displayName: dest.name,
             phase: phase.toLowerCase(),
@@ -273,6 +400,7 @@ function processDestinations(data) {
             longitude: lng,
             type: type,
             parent: parent.toLowerCase(),
+            displayParent: parent,
             justification: justification,
             // Historical stage data
             stage_1980: (dest.stage_1980 || '').toLowerCase().trim(),
@@ -283,6 +411,45 @@ function processDestinations(data) {
             hasHistoricalData: !!(dest.stage_1980 || dest.stage_1990 || dest.stage_2000 || dest.stage_2010 || dest.stage_2020)
         };
 
+        // Build popup content
+        const typeLabel = type === 'country' ? '(Country)' : '';
+        const parentInfo = parent ? `<p class="popup-parent">Part of: <strong>${escapeHTML(parent)}</strong></p>` : '';
+
+        // For countries, show how many locations are within
+        let locationCount = '';
+        if (type === 'country') {
+            const childCount = data.filter(d => d.parent === dest.name).length;
+            if (childCount > 0) {
+                locationCount = `<p class="popup-locations">${childCount} locations tracked</p>`;
+            }
+        }
+
+        const popupEl = document.createElement('div');
+        popupEl.className = 'popup-content';
+        popupEl.innerHTML = `
+            <h3>${escapeHTML(dest.name)} ${typeLabel}</h3>
+            <p class="popup-country">${escapeHTML(country)}</p>
+            ${parentInfo}
+            <span class="popup-phase ${phase.toLowerCase()}">${escapeHTML(phase)} Stage</span>
+            <p class="popup-framing">${stageTravelFraming[phase.toLowerCase()] || ''}</p>
+            <p class="popup-travel" data-dest-index="${destData.destIndex}"></p>
+            ${locationCount}
+            <p class="popup-details">View Details</p>
+        `;
+        popupEl.querySelector('.popup-details').addEventListener('click', function() {
+            showDestinationDetails(destData);
+        });
+
+        marker.bindPopup(popupEl);
+        marker.addTo(map);
+
+        // For country markers, add click to zoom
+        if (type === 'country') {
+            marker.on('click', function(e) {
+                map.setView([lat, lng], 7);
+            });
+        }
+
         allMarkers.push(destData);
         allDestinations.push(destData);
     });
@@ -290,6 +457,7 @@ function processDestinations(data) {
     updateStats();
     initCharts();
     generateInsights();
+    renderTripFinder();
 }
 
 // Unified filter function
@@ -311,7 +479,7 @@ function applyFilters() {
                 dest.marker.addTo(map);
             }
             visibleCount++;
-        } else {
+        } else if (map.hasLayer(dest.marker)) {
             map.removeLayer(dest.marker);
         }
     });
@@ -326,14 +494,21 @@ function searchDestinations() {
 
 // ===== AUTOCOMPLETE FUNCTIONALITY =====
 
+// Debounced handlers: map filtering is heavier, autocomplete stays snappier
+const debouncedApplyFilters = debounce(applyFilters, 250);
+const debouncedAutocomplete = debounce(updateAutocomplete, 150);
+
 // Handle search input with autocomplete
 function handleSearchInput() {
+    debouncedApplyFilters();
+    debouncedAutocomplete();
+}
+
+// Build and show the autocomplete dropdown
+function updateAutocomplete() {
     const input = document.getElementById('searchInput');
     const dropdown = document.getElementById('autocompleteDropdown');
     const query = input.value.toLowerCase().trim();
-
-    // Also filter the map
-    applyFilters();
 
     // Show autocomplete if there's input
     if (query.length < 2) {
@@ -358,41 +533,51 @@ function handleSearchInput() {
 
     // Build dropdown HTML
     dropdown.innerHTML = matches.map(d => `
-        <div class="autocomplete-item" onclick="selectAutocomplete('${d.displayName.replace(/'/g, "\\'")}', ${d.latitude}, ${d.longitude})">
+        <div class="autocomplete-item" data-dest-index="${d.destIndex}">
             <span class="autocomplete-name">${highlightMatch(d.displayName, query)}</span>
-            <span class="autocomplete-country">${d.displayCountry}</span>
-            <span class="autocomplete-phase ${d.phase}">${d.displayPhase}</span>
+            <span class="autocomplete-country">${escapeHTML(d.displayCountry)}</span>
+            <span class="autocomplete-phase ${d.phase}">${escapeHTML(d.displayPhase)}</span>
         </div>
     `).join('');
 
     dropdown.classList.remove('hidden');
 }
 
-// Highlight matching text in autocomplete
+// Highlight matching text in autocomplete (HTML- and regex-safe)
 function highlightMatch(text, query) {
-    const regex = new RegExp(`(${query})`, 'gi');
-    return text.replace(regex, '<strong>$1</strong>');
+    const safeText = escapeHTML(text);
+    const safeQuery = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const regex = new RegExp(`(${safeQuery})`, 'gi');
+    return safeText.replace(regex, '<strong>$1</strong>');
 }
 
 // Select autocomplete suggestion
-function selectAutocomplete(name, lat, lng) {
+function selectAutocomplete(dest) {
     const dropdown = document.getElementById('autocompleteDropdown');
     const input = document.getElementById('searchInput');
 
-    input.value = name;
+    input.value = dest.displayName;
     dropdown.classList.add('hidden');
 
     // Zoom to destination and open popup
-    map.setView([lat, lng], 10);
-
-    // Find and open the marker popup
-    const dest = allDestinations.find(d => d.displayName === name);
-    if (dest) {
-        dest.marker.openPopup();
-    }
+    map.setView([dest.latitude, dest.longitude], 10);
+    dest.marker.openPopup();
 
     applyFilters();
 }
+
+// Delegated click handler for autocomplete items
+document.addEventListener('DOMContentLoaded', function() {
+    const dropdown = document.getElementById('autocompleteDropdown');
+    if (dropdown) {
+        dropdown.addEventListener('click', function(e) {
+            const item = e.target.closest('.autocomplete-item');
+            if (!item) return;
+            const dest = allDestinations[parseInt(item.dataset.destIndex, 10)];
+            if (dest) selectAutocomplete(dest);
+        });
+    }
+});
 
 // Close autocomplete when clicking outside
 document.addEventListener('click', function(e) {
@@ -473,17 +658,23 @@ function updateStats() {
 }
 
 // Show destination details in modal
-function showDestinationDetails(name, country, phase, lat, lng, type, parent, justification = '') {
+// Accepts a destination object from allDestinations (or a compatible object)
+function showDestinationDetails(dest) {
     const modal = document.getElementById('destinationModal');
     const modalBody = document.getElementById('modalBody');
+    const name = dest.displayName;
+    const country = dest.displayCountry;
+    const phase = dest.displayPhase;
+    const lat = dest.latitude;
+    const lng = dest.longitude;
+    const type = dest.type;
+    const parent = dest.displayParent || '';
+    const justification = dest.justification || '';
     const phaseLower = phase.toLowerCase();
     const description = stageDescriptions[phaseLower] || 'Information not available for this stage.';
 
-    // Decode HTML entities in justification
-    const decodedJustification = justification.replace(/&quot;/g, '"').replace(/&#39;/g, "'");
-
     const typeLabel = type === 'country' ? '<span class="type-badge country">Country-Level</span>' : '<span class="type-badge location">Location</span>';
-    const parentInfo = parent ? `<p class="modal-parent">Part of: <strong>${parent}</strong></p>` : '';
+    const parentInfo = parent ? `<p class="modal-parent">Part of: <strong>${escapeHTML(parent)}</strong></p>` : '';
 
     // Check if in watch list
     const inWatchList = isInWatchList(name, type);
@@ -491,10 +682,10 @@ function showDestinationDetails(name, country, phase, lat, lng, type, parent, ju
     const watchBtnText = inWatchList ? 'Remove from Watch List' : 'Add to Watch List';
 
     // Build justification section if available
-    const justificationSection = decodedJustification ? `
+    const justificationSection = justification ? `
         <div class="modal-justification">
-            <h4>Why ${phase} Stage?</h4>
-            <p>${decodedJustification}</p>
+            <h4>Why ${escapeHTML(phase)} Stage?</h4>
+            <p>${escapeHTML(justification)}</p>
         </div>
     ` : '';
 
@@ -505,16 +696,14 @@ function showDestinationDetails(name, country, phase, lat, lng, type, parent, ju
         if (children.length > 0) {
             childLocations = `
                 <div class="modal-children">
-                    <h4>Locations in ${name}:</h4>
+                    <h4>Locations in ${escapeHTML(name)}:</h4>
                     <ul>
-                        ${children.map(c => {
-                            const childJustification = (c.justification || '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
-                            return `
-                            <li class="clickable-location" onclick="showDestinationDetails('${c.displayName.replace(/'/g, "\\'")}', '${c.displayCountry.replace(/'/g, "\\'")}', '${c.displayPhase}', ${c.latitude}, ${c.longitude}, '${c.type}', '${c.parent.replace(/'/g, "\\'")}', '${childJustification}')">
-                                <span class="child-name">${c.displayName}</span>
-                                <span class="child-phase ${c.phase}">${c.displayPhase}</span>
+                        ${children.map(c => `
+                            <li class="clickable-location" data-dest-index="${c.destIndex}">
+                                <span class="child-name">${escapeHTML(c.displayName)}</span>
+                                <span class="child-phase ${c.phase}">${escapeHTML(c.displayPhase)}</span>
                             </li>
-                        `}).join('')}
+                        `).join('')}
                     </ul>
                 </div>
             `;
@@ -570,24 +759,25 @@ function showDestinationDetails(name, country, phase, lat, lng, type, parent, ju
     const relatedCaseStudy = destinationCaseStudies[name.toLowerCase()];
     const caseStudySection = relatedCaseStudy ? `
         <div class="modal-case-study-link">
-            <button onclick="closeModal(); setTimeout(() => openCaseStudy('${relatedCaseStudy}'), 300);">
-                📖 Read ${caseStudies[relatedCaseStudy]?.title || 'Case Study'}
+            <button class="modal-case-study-btn">
+                📖 Read ${escapeHTML(caseStudies[relatedCaseStudy]?.title || 'Case Study')}
             </button>
         </div>
     ` : '';
 
     modalBody.innerHTML = `
         <div class="modal-header">
-            <h2>${name}</h2>
-            <button class="watch-list-star ${watchBtnClass}" onclick="addToWatchList('${name.replace(/'/g, "\\'")}', '${country.replace(/'/g, "\\'")}', '${phase}', ${lat}, ${lng}, '${type}')" title="${watchBtnText}">
+            <h2>${escapeHTML(name)}</h2>
+            <button class="watch-list-star ${watchBtnClass}" title="${watchBtnText}">
                 &#9733;
             </button>
-            <p class="country">${country}</p>
+            <p class="country">${escapeHTML(country)}</p>
             ${typeLabel}
             ${parentInfo}
         </div>
         <div class="modal-stage">
-            <span class="stage-badge ${phaseLower}">${phase} Stage</span>
+            <span class="stage-badge ${phaseLower}">${escapeHTML(phase)} Stage</span>
+            <p class="modal-framing">${stageTravelFraming[phaseLower] || ''}</p>
             <p>${description}</p>
         </div>
         ${characteristicsSection}
@@ -596,10 +786,34 @@ function showDestinationDetails(name, country, phase, lat, lng, type, parent, ju
         ${caseStudySection}
         ${childLocations}
         ${similarSection}
+        <div class="modal-getting-there">
+            <strong>Getting there:</strong> ${getTravelInfoHTML(dest)}
+        </div>
         <div class="modal-coordinates">
             <strong>Coordinates:</strong> ${lat.toFixed(4)}, ${lng.toFixed(4)}
         </div>
     `;
+
+    // Wire up interactive elements (no inline handlers)
+    modalBody.querySelector('.watch-list-star').addEventListener('click', function() {
+        addToWatchList(name, country, phase, lat, lng, type);
+        this.classList.toggle('active');
+        this.title = this.classList.contains('active') ? 'Remove from Watch List' : 'Add to Watch List';
+    });
+
+    if (relatedCaseStudy) {
+        modalBody.querySelector('.modal-case-study-btn').addEventListener('click', function() {
+            closeModal();
+            setTimeout(() => openCaseStudy(relatedCaseStudy), 300);
+        });
+    }
+
+    modalBody.querySelectorAll('[data-dest-index]').forEach(el => {
+        el.addEventListener('click', function() {
+            const target = allDestinations[parseInt(this.dataset.destIndex, 10)];
+            if (target) showDestinationDetails(target);
+        });
+    });
 
     modal.classList.add('active');
 }
@@ -850,7 +1064,11 @@ function initStageDistributionChart() {
     const colors = Object.keys(stageCounts).map(s => stageColors[s]);
 
     if (stageDistributionChart) {
-        stageDistributionChart.destroy();
+        stageDistributionChart.data.labels = labels;
+        stageDistributionChart.data.datasets[0].data = data;
+        stageDistributionChart.data.datasets[0].backgroundColor = colors;
+        stageDistributionChart.update();
+        return;
     }
 
     stageDistributionChart = new Chart(ctx, {
@@ -950,7 +1168,12 @@ function initRegionalDistributionChart() {
     ];
 
     if (regionalDistributionChart) {
-        regionalDistributionChart.destroy();
+        regionalDistributionChart.data.labels = labels;
+        regionalDistributionChart.data.datasets[0].data = data;
+        regionalDistributionChart.data.datasets[0].backgroundColor = barColors.slice(0, labels.length);
+        regionalDistributionChart.data.datasets[0].borderColor = barColors.slice(0, labels.length);
+        regionalDistributionChart.update();
+        return;
     }
 
     regionalDistributionChart = new Chart(ctx, {
@@ -1234,17 +1457,35 @@ function updateWatchListUI() {
 
     contentEl.innerHTML = watchList.map(item => `
         <div class="watch-list-item">
-            <div class="watch-item-info" onclick="zoomToDestination(${item.latitude}, ${item.longitude}, '${item.name.replace(/'/g, "\\'")}')">
-                <span class="watch-item-name">${item.name}</span>
-                <span class="watch-item-country">${item.country}</span>
-                <span class="watch-item-phase ${item.phase.toLowerCase()}">${item.phase}</span>
+            <div class="watch-item-info" data-lat="${Number(item.latitude)}" data-lng="${Number(item.longitude)}" data-name="${escapeHTML(item.name)}">
+                <span class="watch-item-name">${escapeHTML(item.name)}</span>
+                <span class="watch-item-country">${escapeHTML(item.country)}</span>
+                <span class="watch-item-phase ${item.phase.toLowerCase()}">${escapeHTML(item.phase)}</span>
             </div>
-            <button class="watch-item-remove" onclick="removeFromWatchList('${item.id}')" title="Remove from watch list">
+            <button class="watch-item-remove" data-id="${escapeHTML(item.id)}" title="Remove from watch list">
                 &times;
             </button>
         </div>
     `).join('');
 }
+
+// Delegated click handler for watch list items
+document.addEventListener('DOMContentLoaded', function() {
+    const contentEl = document.getElementById('watchListContent');
+    if (contentEl) {
+        contentEl.addEventListener('click', function(e) {
+            const removeBtn = e.target.closest('.watch-item-remove');
+            if (removeBtn) {
+                removeFromWatchList(removeBtn.dataset.id);
+                return;
+            }
+            const info = e.target.closest('.watch-item-info');
+            if (info) {
+                zoomToDestination(parseFloat(info.dataset.lat), parseFloat(info.dataset.lng), info.dataset.name);
+            }
+        });
+    }
+});
 
 // Zoom to destination on map
 function zoomToDestination(lat, lng, name) {
@@ -1310,19 +1551,127 @@ function getSimilarDestinationsHTML(name, phase, country, type) {
         <div class="modal-similar">
             <h4>Explore Similar Destinations</h4>
             <div class="similar-destinations-list">
-                ${similar.map(d => {
-                    const escapedJustification = (d.justification || '').replace(/'/g, "\\'").replace(/"/g, '&quot;');
-                    return `
-                        <div class="similar-item" onclick="showDestinationDetails('${d.displayName.replace(/'/g, "\\'")}', '${d.displayCountry.replace(/'/g, "\\'")}', '${d.displayPhase}', ${d.latitude}, ${d.longitude}, '${d.type}', '${(d.parent || '').replace(/'/g, "\\'")}', '${escapedJustification}')">
-                            <span class="similar-name">${d.displayName}</span>
-                            <span class="similar-country">${d.displayCountry}</span>
-                            <span class="similar-phase ${d.phase}">${d.displayPhase}</span>
-                        </div>
-                    `;
-                }).join('')}
+                ${similar.map(d => `
+                    <div class="similar-item" data-dest-index="${d.destIndex}">
+                        <span class="similar-name">${escapeHTML(d.displayName)}</span>
+                        <span class="similar-country">${escapeHTML(d.displayCountry)}</span>
+                        <span class="similar-phase ${d.phase}">${escapeHTML(d.displayPhase)}</span>
+                    </div>
+                `).join('')}
             </div>
         </div>
     `;
+}
+
+// ===== TRIP FINDER FUNCTIONALITY =====
+
+// Travel style -> TALC stages
+const TRAVEL_STYLES = {
+    all: null, // no stage filter
+    early: ['exploration', 'involvement'],
+    rising: ['development'],
+    established: ['consolidation'],
+    comeback: ['rejuvenation']
+};
+
+const TRIP_FINDER_LIMIT = 12;
+
+// Populate controls and wire events
+function initTripFinder() {
+    const departureSelect = document.getElementById('departureSelect');
+    const flightTimeSelect = document.getElementById('flightTimeSelect');
+    const travelStyleSelect = document.getElementById('travelStyleSelect');
+    const resultsEl = document.getElementById('tripFinderResults');
+    if (!departureSelect || !resultsEl) return;
+
+    loadDepartureCity();
+
+    departureSelect.innerHTML = DEPARTURE_CITIES.map(c =>
+        `<option value="${c.code}">${c.name} (${c.code})</option>`
+    ).join('');
+    departureSelect.value = departureCity.code;
+
+    departureSelect.addEventListener('change', function() {
+        setDepartureCity(this.value);
+        renderTripFinder();
+    });
+    flightTimeSelect.addEventListener('change', renderTripFinder);
+    travelStyleSelect.addEventListener('change', renderTripFinder);
+
+    // Delegated clicks: card opens details, map button jumps to the map
+    resultsEl.addEventListener('click', function(e) {
+        const card = e.target.closest('.trip-card');
+        if (!card) return;
+        const dest = allDestinations[parseInt(card.dataset.destIndex, 10)];
+        if (!dest) return;
+        if (e.target.closest('.trip-card-map-btn')) {
+            showTripDestinationOnMap(dest);
+        } else {
+            showDestinationDetails(dest);
+        }
+    });
+}
+
+// Scroll to the map and open the destination's popup
+function showTripDestinationOnMap(dest) {
+    document.getElementById('map-section').scrollIntoView({ behavior: 'smooth' });
+    setTimeout(() => {
+        map.setView([dest.latitude, dest.longitude], 8);
+        dest.marker.openPopup();
+    }, 500);
+}
+
+// Compute, rank, and render trip suggestions
+function renderTripFinder() {
+    const resultsEl = document.getElementById('tripFinderResults');
+    const summaryEl = document.getElementById('tripFinderSummary');
+    if (!resultsEl || allDestinations.length === 0) return;
+
+    const timeValue = document.getElementById('flightTimeSelect').value;
+    const styleValue = document.getElementById('travelStyleSelect').value;
+    const stages = TRAVEL_STYLES[styleValue];
+
+    const candidates = allDestinations
+        .filter(d => !stages || stages.includes(d.phase))
+        .map(d => ({ dest: d, travel: getTravelInfo(d) }))
+        .filter(({ travel }) => {
+            const hours = estimateFlightHoursValue(travel.km);
+            if (timeValue === 'all') return true;
+            if (timeValue === 'far') return hours >= 9;
+            return hours <= parseFloat(timeValue);
+        });
+
+    // Nonstops first, then shortest flight first
+    candidates.sort((a, b) =>
+        (b.travel.nonstop - a.travel.nonstop) || (a.travel.km - b.travel.km)
+    );
+
+    const shown = candidates.slice(0, TRIP_FINDER_LIMIT);
+
+    if (shown.length === 0) {
+        summaryEl.textContent = '';
+        resultsEl.innerHTML = '<p class="trip-finder-empty">No destinations match — try a longer flight range or a different travel style.</p>';
+        return;
+    }
+
+    summaryEl.textContent = `${candidates.length} destination${candidates.length === 1 ? '' : 's'} match from ${departureCity.name} — showing the ${shown.length} closest`;
+
+    resultsEl.innerHTML = shown.map(({ dest, travel }) => `
+        <div class="trip-card" data-dest-index="${dest.destIndex}">
+            <div class="trip-card-top">
+                <h3>${escapeHTML(dest.displayName)}</h3>
+                ${travel.nonstop ? '<span class="nonstop-badge">✈️ Nonstop from BOS</span>' : ''}
+            </div>
+            <p class="trip-card-country">${escapeHTML(dest.displayCountry)}</p>
+            <span class="trip-card-stage ${dest.phase}">${escapeHTML(dest.displayPhase)}</span>
+            <p class="trip-card-framing">${stageTravelFraming[dest.phase] || ''}</p>
+            <p class="trip-card-travel">${travel.timeLabel} · ${travel.kmLabel} from ${escapeHTML(departureCity.name)}</p>
+            <div class="trip-card-actions">
+                <button class="trip-card-map-btn">See on map</button>
+                <span class="trip-card-details-hint">Click card for details</span>
+            </div>
+        </div>
+    `).join('');
 }
 
 // ===== CASE STUDIES FUNCTIONALITY =====
@@ -1567,11 +1916,15 @@ function openCaseStudy(studyId) {
         </div>
 
         <div class="case-study-actions">
-            <button class="btn-view-map" onclick="viewOnMap(${study.mapCoords[0]}, ${study.mapCoords[1]}, '${studyId}')">
+            <button class="btn-view-map">
                 View on Map
             </button>
         </div>
     `;
+
+    body.querySelector('.btn-view-map').addEventListener('click', function() {
+        viewOnMap(study.mapCoords[0], study.mapCoords[1], studyId);
+    });
 
     modal.classList.add('active');
 }
