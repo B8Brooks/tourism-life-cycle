@@ -279,6 +279,11 @@ function initMap() {
         if (!dest) return;
         const travel = getTravelInfo(dest);
         el.textContent = `${travel.timeLabel} from ${departureCity.name}${travel.nonstop ? ' · Nonstop available' : ''}`;
+        const visitedEl = e.popup.getElement().querySelector('.popup-visited');
+        if (visitedEl) {
+            visitedEl.textContent = visitedBtnLabel(dest.visited);
+            visitedEl.classList.toggle('active', !!dest.visited);
+        }
     });
 }
 
@@ -435,9 +440,15 @@ function processDestinations(data) {
             <p class="popup-travel" data-dest-index="${destData.destIndex}"></p>
             ${locationCount}
             <p class="popup-details">View Details</p>
+            <p class="popup-visited"></p>
         `;
         popupEl.querySelector('.popup-details').addEventListener('click', function() {
             showDestinationDetails(destData);
+        });
+        popupEl.querySelector('.popup-visited').addEventListener('click', function() {
+            toggleVisited(destData);
+            this.textContent = visitedBtnLabel(destData.visited);
+            this.classList.toggle('active', !!destData.visited);
         });
 
         marker.bindPopup(popupEl);
@@ -457,6 +468,7 @@ function processDestinations(data) {
     updateStats();
     initCharts();
     generateInsights();
+    loadVisitedList();
     renderTripFinder();
 }
 
@@ -765,11 +777,16 @@ function showDestinationDetails(dest) {
         </div>
     ` : '';
 
+    const visitedNow = isVisited(name, type);
+
     modalBody.innerHTML = `
         <div class="modal-header">
             <h2>${escapeHTML(name)}</h2>
             <button class="watch-list-star ${watchBtnClass}" title="${watchBtnText}">
                 &#9733;
+            </button>
+            <button class="visited-toggle ${visitedNow ? 'active' : ''}" title="${visitedNow ? "I've been here" : 'Mark as visited'}">
+                &#10003;
             </button>
             <p class="country">${escapeHTML(country)}</p>
             ${typeLabel}
@@ -799,6 +816,12 @@ function showDestinationDetails(dest) {
         addToWatchList(name, country, phase, lat, lng, type);
         this.classList.toggle('active');
         this.title = this.classList.contains('active') ? 'Remove from Watch List' : 'Add to Watch List';
+    });
+
+    modalBody.querySelector('.visited-toggle').addEventListener('click', function() {
+        toggleVisited(dest);
+        this.classList.toggle('active');
+        this.title = this.classList.contains('active') ? "I've been here" : 'Mark as visited';
     });
 
     if (relatedCaseStudy) {
@@ -1502,36 +1525,104 @@ function zoomToDestination(lat, lng, name) {
     document.getElementById('watchListPanel').classList.add('hidden');
 }
 
+// ===== BEEN THERE (VISITED) FUNCTIONALITY =====
+
+let visitedList = [];
+
+function visitedId(name, type) {
+    return `${name.toLowerCase()}_${type}`;
+}
+
+function loadVisitedList() {
+    try {
+        const stored = localStorage.getItem('talcVisitedList');
+        if (stored) visitedList = JSON.parse(stored);
+    } catch (e) { /* private mode / corrupt data */ }
+    syncVisitedFlags();
+}
+
+function saveVisitedList() {
+    try { localStorage.setItem('talcVisitedList', JSON.stringify(visitedList)); } catch (e) { /* private mode */ }
+}
+
+function isVisited(name, type) {
+    const id = visitedId(name, type);
+    return visitedList.some(item => item.id === id);
+}
+
+// Mirror the visited list onto allDestinations entries and restyle markers
+function syncVisitedFlags() {
+    if (allDestinations.length === 0) return;
+    const ids = new Set(visitedList.map(item => item.id));
+    allDestinations.forEach(dest => {
+        const visited = ids.has(visitedId(dest.displayName, dest.type));
+        if (visited !== !!dest.visited) {
+            dest.visited = visited;
+            applyVisitedStyle(dest);
+        }
+    });
+}
+
+// Dim + dash visited markers; restore createMarker() defaults on unmark
+function applyVisitedStyle(dest) {
+    if (!dest.marker) return;
+    if (dest.visited) {
+        dest.marker.setStyle({ fillOpacity: 0.35, weight: 3, dashArray: '3,3' });
+    } else if (dest.type === 'country') {
+        dest.marker.setStyle({ fillOpacity: 0.9, weight: 3, dashArray: null });
+    } else {
+        dest.marker.setStyle({ fillOpacity: 0.8, weight: 2, dashArray: null });
+    }
+}
+
+// Toggle visited state for a destination object from allDestinations
+function toggleVisited(dest) {
+    const id = visitedId(dest.displayName, dest.type);
+    if (visitedList.some(item => item.id === id)) {
+        visitedList = visitedList.filter(item => item.id !== id);
+    } else {
+        visitedList.push({
+            id: id,
+            name: dest.displayName,
+            country: dest.displayCountry,
+            phase: dest.displayPhase,
+            type: dest.type,
+            latitude: dest.latitude,
+            longitude: dest.longitude
+        });
+    }
+    saveVisitedList();
+    syncVisitedFlags();
+    renderTripFinder();
+}
+
+// Label for a been-here toggle in its current state
+function visitedBtnLabel(visited) {
+    return visited ? '✓ Been here' : 'Been here?';
+}
+
 // ===== EXPLORE SIMILAR FUNCTIONALITY =====
+
+const STAGE_ORDER = ['exploration', 'involvement', 'development', 'consolidation', 'stagnation', 'decline', 'rejuvenation'];
+
+// How similar is destination d to a reference {phase, country, type} (lowercase)?
+// Same stage = 3, same country = 2, same type = 1, adjacent stage = 1
+function similarityScore(d, ref) {
+    let score = 0;
+    if (d.phase === ref.phase) score += 3;
+    if (d.country === ref.country) score += 2;
+    if (d.type === ref.type) score += 1;
+    if (Math.abs(STAGE_ORDER.indexOf(ref.phase) - STAGE_ORDER.indexOf(d.phase)) === 1) score += 1;
+    return score;
+}
 
 // Find similar destinations based on stage, region, or type
 function findSimilarDestinations(name, phase, country, type, limit = 5) {
-    const phaseLower = phase.toLowerCase();
-    const countryLower = country.toLowerCase();
+    const ref = { phase: phase.toLowerCase(), country: country.toLowerCase(), type: type };
 
-    // Score destinations by similarity
     const scored = allDestinations
         .filter(d => d.displayName !== name) // Exclude current destination
-        .map(d => {
-            let score = 0;
-
-            // Same stage = 3 points
-            if (d.phase === phaseLower) score += 3;
-
-            // Same country = 2 points
-            if (d.country === countryLower) score += 2;
-
-            // Same type = 1 point
-            if (d.type === type) score += 1;
-
-            // Adjacent stages get partial credit
-            const stageOrder = ['exploration', 'involvement', 'development', 'consolidation', 'stagnation', 'decline', 'rejuvenation'];
-            const currentIndex = stageOrder.indexOf(phaseLower);
-            const destIndex = stageOrder.indexOf(d.phase);
-            if (Math.abs(currentIndex - destIndex) === 1) score += 1;
-
-            return { ...d, similarityScore: score };
-        })
+        .map(d => ({ ...d, similarityScore: similarityScore(d, ref) }))
         .filter(d => d.similarityScore > 0)
         .sort((a, b) => b.similarityScore - a.similarityScore)
         .slice(0, limit);
@@ -1598,18 +1689,24 @@ function initTripFinder() {
     flightTimeSelect.addEventListener('change', renderTripFinder);
     travelStyleSelect.addEventListener('change', renderTripFinder);
 
-    // Delegated clicks: card opens details, map button jumps to the map
-    resultsEl.addEventListener('click', function(e) {
+    // Delegated clicks: card opens details, map button jumps to the map,
+    // visited button toggles been-there (same handler serves both card strips)
+    function handleTripCardClick(e) {
         const card = e.target.closest('.trip-card');
         if (!card) return;
         const dest = allDestinations[parseInt(card.dataset.destIndex, 10)];
         if (!dest) return;
-        if (e.target.closest('.trip-card-map-btn')) {
+        if (e.target.closest('.trip-card-visited-btn')) {
+            toggleVisited(dest); // re-renders the trip finder
+        } else if (e.target.closest('.trip-card-map-btn')) {
             showTripDestinationOnMap(dest);
         } else {
             showDestinationDetails(dest);
         }
-    });
+    }
+    resultsEl.addEventListener('click', handleTripCardClick);
+    const personalizedEl = document.getElementById('tripFinderPersonalized');
+    if (personalizedEl) personalizedEl.addEventListener('click', handleTripCardClick);
 }
 
 // Scroll to the map and open the destination's popup
@@ -1621,10 +1718,59 @@ function showTripDestinationOnMap(dest) {
     }, 500);
 }
 
+// Shared card renderer for regular and personalized results
+function tripCardHTML(dest, travel, because) {
+    return `
+        <div class="trip-card" data-dest-index="${dest.destIndex}">
+            <div class="trip-card-top">
+                <h3>${escapeHTML(dest.displayName)}</h3>
+                ${travel.nonstop ? '<span class="nonstop-badge">✈️ Nonstop from BOS</span>' : ''}
+            </div>
+            <p class="trip-card-country">${escapeHTML(dest.displayCountry)}</p>
+            <span class="trip-card-stage ${dest.phase}">${escapeHTML(dest.displayPhase)}</span>
+            ${because ? `<p class="trip-card-because">Similar to ${escapeHTML(because)}</p>` : ''}
+            <p class="trip-card-framing">${stageTravelFraming[dest.phase] || ''}</p>
+            <p class="trip-card-travel">${travel.timeLabel} · ${travel.kmLabel} from ${escapeHTML(departureCity.name)}</p>
+            <div class="trip-card-actions">
+                <button class="trip-card-map-btn">See on map</button>
+                <button class="trip-card-visited-btn">${visitedBtnLabel(dest.visited)}</button>
+            </div>
+        </div>
+    `;
+}
+
+// Score unvisited candidates against everywhere the user has been.
+// Uses the best single match (one strong resemblance beats many weak ones)
+// and remembers which visited place drove the score.
+function getPersonalizedSuggestions(candidates, limit = 6) {
+    const refs = visitedList.map(item => ({
+        phase: (item.phase || '').toLowerCase(),
+        country: (item.country || '').toLowerCase(),
+        type: item.type,
+        name: item.name
+    }));
+    if (refs.length === 0) return [];
+
+    return candidates
+        .map(c => {
+            let best = 0, because = '';
+            refs.forEach(ref => {
+                if (c.dest.displayName === ref.name) return;
+                const score = similarityScore(c.dest, ref);
+                if (score > best) { best = score; because = ref.name; }
+            });
+            return { ...c, score: best, because: because };
+        })
+        .filter(c => c.score >= 3)
+        .sort((a, b) => (b.score - a.score) || (a.travel.km - b.travel.km))
+        .slice(0, limit);
+}
+
 // Compute, rank, and render trip suggestions
 function renderTripFinder() {
     const resultsEl = document.getElementById('tripFinderResults');
     const summaryEl = document.getElementById('tripFinderSummary');
+    const personalizedEl = document.getElementById('tripFinderPersonalized');
     if (!resultsEl || allDestinations.length === 0) return;
 
     const timeValue = document.getElementById('flightTimeSelect').value;
@@ -1632,6 +1778,7 @@ function renderTripFinder() {
     const stages = TRAVEL_STYLES[styleValue];
 
     const candidates = allDestinations
+        .filter(d => !d.visited)
         .filter(d => !stages || stages.includes(d.phase))
         .map(d => ({ dest: d, travel: getTravelInfo(d) }))
         .filter(({ travel }) => {
@@ -1646,7 +1793,23 @@ function renderTripFinder() {
         (b.travel.nonstop - a.travel.nonstop) || (a.travel.km - b.travel.km)
     );
 
-    const shown = candidates.slice(0, TRIP_FINDER_LIMIT);
+    // Personalized strip: because-you've-been-to suggestions
+    let personalized = [];
+    if (personalizedEl) {
+        if (visitedList.length === 0) {
+            personalizedEl.innerHTML = '<p class="trip-finder-hint">Tip: mark places you\'ve been (✓) on any destination and we\'ll suggest similar spots here.</p>';
+        } else {
+            personalized = getPersonalizedSuggestions(candidates);
+            personalizedEl.innerHTML = personalized.length === 0 ? '' : `
+                <h3 class="personalized-heading">For you — because of where you've been</h3>
+                <div class="trip-finder-results">${personalized.map(p => tripCardHTML(p.dest, p.travel, p.because)).join('')}</div>
+            `;
+        }
+    }
+
+    // Regular results, minus anything already shown in the personalized strip
+    const personalIds = new Set(personalized.map(p => p.dest.destIndex));
+    const shown = candidates.filter(c => !personalIds.has(c.dest.destIndex)).slice(0, TRIP_FINDER_LIMIT);
 
     if (shown.length === 0) {
         summaryEl.textContent = '';
@@ -1656,22 +1819,7 @@ function renderTripFinder() {
 
     summaryEl.textContent = `${candidates.length} destination${candidates.length === 1 ? '' : 's'} match from ${departureCity.name} — showing the ${shown.length} closest`;
 
-    resultsEl.innerHTML = shown.map(({ dest, travel }) => `
-        <div class="trip-card" data-dest-index="${dest.destIndex}">
-            <div class="trip-card-top">
-                <h3>${escapeHTML(dest.displayName)}</h3>
-                ${travel.nonstop ? '<span class="nonstop-badge">✈️ Nonstop from BOS</span>' : ''}
-            </div>
-            <p class="trip-card-country">${escapeHTML(dest.displayCountry)}</p>
-            <span class="trip-card-stage ${dest.phase}">${escapeHTML(dest.displayPhase)}</span>
-            <p class="trip-card-framing">${stageTravelFraming[dest.phase] || ''}</p>
-            <p class="trip-card-travel">${travel.timeLabel} · ${travel.kmLabel} from ${escapeHTML(departureCity.name)}</p>
-            <div class="trip-card-actions">
-                <button class="trip-card-map-btn">See on map</button>
-                <span class="trip-card-details-hint">Click card for details</span>
-            </div>
-        </div>
-    `).join('');
+    resultsEl.innerHTML = shown.map(({ dest, travel }) => tripCardHTML(dest, travel)).join('');
 }
 
 // ===== CASE STUDIES FUNCTIONALITY =====
