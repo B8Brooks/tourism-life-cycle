@@ -549,6 +549,7 @@ function updateAutocomplete() {
             <span class="autocomplete-name">${highlightMatch(d.displayName, query)}</span>
             <span class="autocomplete-country">${escapeHTML(d.displayCountry)}</span>
             <span class="autocomplete-phase ${d.phase}">${escapeHTML(d.displayPhase)}</span>
+            <button class="autocomplete-visited-btn ${d.visited ? 'active' : ''}" title="${d.visited ? "I've been here" : 'Mark as visited'}">&#10003;</button>
         </div>
     `).join('');
 
@@ -571,9 +572,11 @@ function selectAutocomplete(dest) {
     input.value = dest.displayName;
     dropdown.classList.add('hidden');
 
-    // Zoom to destination and open popup
+    // Zoom to destination and open popup; bring the map on screen
+    // (on mobile it sits below the search controls)
     map.setView([dest.latitude, dest.longitude], 10);
     dest.marker.openPopup();
+    document.getElementById('map').scrollIntoView({ behavior: 'smooth', block: 'center' });
 
     applyFilters();
 }
@@ -586,7 +589,17 @@ document.addEventListener('DOMContentLoaded', function() {
             const item = e.target.closest('.autocomplete-item');
             if (!item) return;
             const dest = allDestinations[parseInt(item.dataset.destIndex, 10)];
-            if (dest) selectAutocomplete(dest);
+            if (!dest) return;
+            const visitedBtn = e.target.closest('.autocomplete-visited-btn');
+            if (visitedBtn) {
+                // Mark without zooming or closing the dropdown, so several
+                // places can be marked mid-search
+                toggleVisited(dest);
+                visitedBtn.classList.toggle('active', !!dest.visited);
+                visitedBtn.title = dest.visited ? "I've been here" : 'Mark as visited';
+                return;
+            }
+            selectAutocomplete(dest);
         });
     }
 });
