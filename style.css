@@ -2268,7 +2268,8 @@ ul {
 .case-study-stage-badge.exploration,
 .timeline-marker.exploration,
 .timeline-stage.exploration,
-.autocomplete-phase.exploration {
+.autocomplete-phase.exploration,
+.trip-card-stage.exploration {
     background: var(--exploration-color);
 }
 
@@ -2284,7 +2285,8 @@ ul {
 .case-study-stage-badge.involvement,
 .timeline-marker.involvement,
 .timeline-stage.involvement,
-.autocomplete-phase.involvement {
+.autocomplete-phase.involvement,
+.trip-card-stage.involvement {
     background: var(--involvement-color);
 }
 
@@ -2300,7 +2302,8 @@ ul {
 .case-study-stage-badge.development,
 .timeline-marker.development,
 .timeline-stage.development,
-.autocomplete-phase.development {
+.autocomplete-phase.development,
+.trip-card-stage.development {
     background: var(--development-color);
 }
 
@@ -2316,7 +2319,8 @@ ul {
 .case-study-stage-badge.consolidation,
 .timeline-marker.consolidation,
 .timeline-stage.consolidation,
-.autocomplete-phase.consolidation {
+.autocomplete-phase.consolidation,
+.trip-card-stage.consolidation {
     background: var(--consolidation-color);
 }
 
@@ -2332,7 +2336,8 @@ ul {
 .case-study-stage-badge.stagnation,
 .timeline-marker.stagnation,
 .timeline-stage.stagnation,
-.autocomplete-phase.stagnation {
+.autocomplete-phase.stagnation,
+.trip-card-stage.stagnation {
     background: var(--stagnation-color);
 }
 
@@ -2348,7 +2353,8 @@ ul {
 .case-study-stage-badge.decline,
 .timeline-marker.decline,
 .timeline-stage.decline,
-.autocomplete-phase.decline {
+.autocomplete-phase.decline,
+.trip-card-stage.decline {
     background: var(--decline-color);
 }
 
@@ -2364,7 +2370,8 @@ ul {
 .case-study-stage-badge.rejuvenation,
 .timeline-marker.rejuvenation,
 .timeline-stage.rejuvenation,
-.autocomplete-phase.rejuvenation {
+.autocomplete-phase.rejuvenation,
+.trip-card-stage.rejuvenation {
     background: var(--rejuvenation-color);
 }
 
@@ -2375,6 +2382,176 @@ ul {
 .case-study-stage.involvement,
 .case-study-stage-badge.involvement,
 .timeline-stage.involvement,
-.autocomplete-phase.involvement {
+.autocomplete-phase.involvement,
+.trip-card-stage.involvement {
     color: #333;
+}
+
+/* ===== Trip Finder ===== */
+.trip-finder-section {
+    padding: 80px 0;
+    background: var(--card-background);
+}
+
+.trip-finder-intro {
+    text-align: center;
+    color: var(--text-light);
+    max-width: 640px;
+    margin: -20px auto 30px;
+}
+
+.trip-finder-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px;
+    justify-content: center;
+    margin-bottom: 25px;
+}
+
+.trip-finder-summary {
+    text-align: center;
+    color: var(--text-light);
+    font-size: 0.95rem;
+    margin-bottom: 25px;
+    min-height: 1.2em;
+}
+
+.trip-finder-results {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 25px;
+}
+
+.trip-card {
+    background: var(--background-color, #f8f9fa);
+    border-radius: 15px;
+    padding: 25px;
+    box-shadow: var(--shadow-sm);
+    cursor: pointer;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.trip-card:hover {
+    transform: translateY(-4px);
+    box-shadow: var(--shadow-md);
+}
+
+.trip-card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+}
+
+.trip-card h3 {
+    font-size: 1.15rem;
+    margin: 0;
+}
+
+.trip-card-country {
+    color: var(--text-light);
+    font-size: 0.9rem;
+    margin: 4px 0 12px;
+}
+
+.trip-card-stage {
+    display: inline-block;
+    color: white;
+    font-size: 0.75rem;
+    font-weight: 600;
+    padding: 4px 12px;
+    border-radius: 20px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.trip-card-framing {
+    font-size: 0.95rem;
+    margin: 12px 0 8px;
+}
+
+.trip-card-travel {
+    color: var(--text-light);
+    font-size: 0.9rem;
+    margin-bottom: 15px;
+}
+
+.trip-card-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.trip-card-map-btn {
+    background: var(--accent-color);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    padding: 8px 16px;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: background 0.2s ease;
+}
+
+.trip-card-map-btn:hover {
+    background: var(--primary-color);
+}
+
+.trip-card-details-hint {
+    color: var(--text-light);
+    font-size: 0.75rem;
+}
+
+.nonstop-badge {
+    display: inline-block;
+    background: var(--accent-color);
+    color: white;
+    font-size: 0.7rem;
+    font-weight: 600;
+    padding: 3px 10px;
+    border-radius: 20px;
+    white-space: nowrap;
+}
+
+.trip-finder-empty {
+    text-align: center;
+    color: var(--text-light);
+    padding: 40px 0;
+}
+
+/* Travel framing in popups and modal */
+.popup-framing {
+    font-size: 0.85rem;
+    margin: 8px 0 2px;
+}
+
+.popup-travel {
+    color: var(--text-light);
+    font-size: 0.8rem;
+    margin: 2px 0 6px;
+}
+
+.modal-framing {
+    font-size: 1rem;
+    font-weight: 600;
+    margin: 10px 0;
+}
+
+.modal-getting-there {
+    background: var(--background-color, #f8f9fa);
+    border-radius: 10px;
+    padding: 15px 20px;
+    margin-top: 20px;
+    font-size: 0.95rem;
+}
+
+@media (max-width: 768px) {
+    .trip-finder-controls {
+        flex-direction: column;
+    }
+
+    .trip-finder-results {
+        grid-template-columns: 1fr;
+    }
 }

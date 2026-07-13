@@ -107,6 +107,111 @@ const destinationCaseStudies = {
     'volcanoes national park': 'rwanda'
 };
 
+// ===== TRAVEL PLANNING DATA =====
+
+// US departure hubs for the Trip Finder
+const DEPARTURE_CITIES = [
+    { code: 'BOS', name: 'Boston', lat: 42.3656, lng: -71.0096 },
+    { code: 'JFK', name: 'New York', lat: 40.6413, lng: -73.7781 },
+    { code: 'IAD', name: 'Washington DC', lat: 38.9531, lng: -77.4565 },
+    { code: 'ATL', name: 'Atlanta', lat: 33.6407, lng: -84.4277 },
+    { code: 'MIA', name: 'Miami', lat: 25.7959, lng: -80.2870 },
+    { code: 'ORD', name: 'Chicago', lat: 41.9742, lng: -87.9073 },
+    { code: 'DFW', name: 'Dallas', lat: 32.8998, lng: -97.0403 },
+    { code: 'DEN', name: 'Denver', lat: 39.8561, lng: -104.6737 },
+    { code: 'SEA', name: 'Seattle', lat: 47.4502, lng: -122.3088 },
+    { code: 'LAX', name: 'Los Angeles', lat: 33.9416, lng: -118.4085 },
+    { code: 'SFO', name: 'San Francisco', lat: 37.6213, lng: -122.3790 }
+];
+
+let departureCity = DEPARTURE_CITIES[0]; // Boston by default
+
+// Destinations (and countries) with nonstop service from Boston Logan,
+// matched against lowercase CSV name/country values
+const BOS_NONSTOPS = new Set([
+    // Europe
+    'london', 'paris', 'dublin', 'edinburgh', 'reykjavik', 'iceland',
+    'amsterdam', 'lisbon', 'porto', 'madrid', 'barcelona', 'rome', 'milan',
+    'frankfurt', 'munich', 'zürich', 'geneva', 'vienna', 'copenhagen',
+    'athens', 'istanbul',
+    // Middle East & Asia
+    'dubai', 'doha', 'tel aviv', 'amman', 'tokyo',
+    // Americas & Caribbean
+    'cancún', 'mexico city', 'punta cana', 'aruba', 'bermuda', 'nassau',
+    'montego bay', 'san juan', 'panama city', 'bogotá'
+]);
+
+// Traveler-facing framing for each TALC stage
+const stageTravelFraming = {
+    exploration: '🧭 Untouched — for pioneers',
+    involvement: '🌱 Go now, before the crowds',
+    development: '📈 Rising star — improving fast',
+    consolidation: '🏖️ Established favorite — easy & reliable',
+    stagnation: '🏙️ Peak crowds — go off-season',
+    decline: '🕰️ Faded classic — bargains & nostalgia',
+    rejuvenation: '✨ Comeback story — reinvented'
+};
+
+// Great-circle distance in km
+function haversineKm(lat1, lng1, lat2, lng2) {
+    const toRad = deg => deg * Math.PI / 180;
+    const R = 6371;
+    const dLat = toRad(lat2 - lat1);
+    const dLng = toRad(lng2 - lng1);
+    const a = Math.sin(dLat / 2) ** 2 +
+              Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+// Rough flight time from distance: taxi/climb overhead + ~750 km/h average
+function estimateFlightHoursValue(km) {
+    return 0.5 + km / 750;
+}
+
+function formatFlightTime(km) {
+    const hours = estimateFlightHoursValue(km);
+    if (hours >= 12) return '12h+ flight (likely 1+ stops)';
+    const rounded = Math.round(hours * 2) / 2;
+    return `~${rounded % 1 === 0 ? rounded : rounded.toFixed(1)}h flight`;
+}
+
+// Does this destination have nonstop service from the current departure city?
+function hasNonstop(dest) {
+    if (departureCity.code !== 'BOS') return false;
+    return BOS_NONSTOPS.has(dest.name) || (dest.type === 'location' && BOS_NONSTOPS.has(dest.country));
+}
+
+// Distance/flight summary for a destination from the current departure city
+function getTravelInfo(dest) {
+    const km = haversineKm(departureCity.lat, departureCity.lng, dest.latitude, dest.longitude);
+    return {
+        km: km,
+        kmLabel: `${Math.round(km).toLocaleString('en-US')} km`,
+        timeLabel: formatFlightTime(km),
+        nonstop: hasNonstop(dest)
+    };
+}
+
+// HTML fragment describing travel from the current departure city
+function getTravelInfoHTML(dest) {
+    const travel = getTravelInfo(dest);
+    const nonstopBadge = travel.nonstop ? ' <span class="nonstop-badge">✈️ Nonstop from BOS</span>' : '';
+    return `${travel.timeLabel} · ${travel.kmLabel} from ${escapeHTML(departureCity.name)}${nonstopBadge}`;
+}
+
+function setDepartureCity(code) {
+    departureCity = DEPARTURE_CITIES.find(c => c.code === code) || DEPARTURE_CITIES[0];
+    try { localStorage.setItem('talcDepartureCity', departureCity.code); } catch (e) { /* private mode */ }
+}
+
+function loadDepartureCity() {
+    let stored = null;
+    try { stored = localStorage.getItem('talcDepartureCity'); } catch (e) { /* private mode */ }
+    if (stored) {
+        departureCity = DEPARTURE_CITIES.find(c => c.code === stored) || DEPARTURE_CITIES[0];
+    }
+}
+
 // Global variables
 let map;
 let allMarkers = [];
@@ -149,6 +254,7 @@ const yearToColumn = {
 // Initialize the application
 document.addEventListener('DOMContentLoaded', function() {
     initMap();
+    initTripFinder();
     loadDestinations();
     initHeroChart();
     initTALCCurve();
@@ -163,6 +269,17 @@ function initMap() {
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
         maxZoom: 18
     }).addTo(map);
+
+    // Fill in the travel line when a popup opens, so it always
+    // reflects the currently selected departure city
+    map.on('popupopen', function(e) {
+        const el = e.popup.getElement().querySelector('.popup-travel');
+        if (!el) return;
+        const dest = allDestinations[parseInt(el.dataset.destIndex, 10)];
+        if (!dest) return;
+        const travel = getTravelInfo(dest);
+        el.textContent = `${travel.timeLabel} from ${departureCity.name}${travel.nonstop ? ' · Nonstop available' : ''}`;
+    });
 }
 
 // Create circle markers with stage-specific colors
@@ -314,6 +431,8 @@ function processDestinations(data) {
             <p class="popup-country">${escapeHTML(country)}</p>
             ${parentInfo}
             <span class="popup-phase ${phase.toLowerCase()}">${escapeHTML(phase)} Stage</span>
+            <p class="popup-framing">${stageTravelFraming[phase.toLowerCase()] || ''}</p>
+            <p class="popup-travel" data-dest-index="${destData.destIndex}"></p>
             ${locationCount}
             <p class="popup-details">View Details</p>
         `;
@@ -338,6 +457,7 @@ function processDestinations(data) {
     updateStats();
     initCharts();
     generateInsights();
+    renderTripFinder();
 }
 
 // Unified filter function
@@ -657,6 +777,7 @@ function showDestinationDetails(dest) {
         </div>
         <div class="modal-stage">
             <span class="stage-badge ${phaseLower}">${escapeHTML(phase)} Stage</span>
+            <p class="modal-framing">${stageTravelFraming[phaseLower] || ''}</p>
             <p>${description}</p>
         </div>
         ${characteristicsSection}
@@ -665,6 +786,9 @@ function showDestinationDetails(dest) {
         ${caseStudySection}
         ${childLocations}
         ${similarSection}
+        <div class="modal-getting-there">
+            <strong>Getting there:</strong> ${getTravelInfoHTML(dest)}
+        </div>
         <div class="modal-coordinates">
             <strong>Coordinates:</strong> ${lat.toFixed(4)}, ${lng.toFixed(4)}
         </div>
@@ -1437,6 +1561,117 @@ function getSimilarDestinationsHTML(name, phase, country, type) {
             </div>
         </div>
     `;
+}
+
+// ===== TRIP FINDER FUNCTIONALITY =====
+
+// Travel style -> TALC stages
+const TRAVEL_STYLES = {
+    all: null, // no stage filter
+    early: ['exploration', 'involvement'],
+    rising: ['development'],
+    established: ['consolidation'],
+    comeback: ['rejuvenation']
+};
+
+const TRIP_FINDER_LIMIT = 12;
+
+// Populate controls and wire events
+function initTripFinder() {
+    const departureSelect = document.getElementById('departureSelect');
+    const flightTimeSelect = document.getElementById('flightTimeSelect');
+    const travelStyleSelect = document.getElementById('travelStyleSelect');
+    const resultsEl = document.getElementById('tripFinderResults');
+    if (!departureSelect || !resultsEl) return;
+
+    loadDepartureCity();
+
+    departureSelect.innerHTML = DEPARTURE_CITIES.map(c =>
+        `<option value="${c.code}">${c.name} (${c.code})</option>`
+    ).join('');
+    departureSelect.value = departureCity.code;
+
+    departureSelect.addEventListener('change', function() {
+        setDepartureCity(this.value);
+        renderTripFinder();
+    });
+    flightTimeSelect.addEventListener('change', renderTripFinder);
+    travelStyleSelect.addEventListener('change', renderTripFinder);
+
+    // Delegated clicks: card opens details, map button jumps to the map
+    resultsEl.addEventListener('click', function(e) {
+        const card = e.target.closest('.trip-card');
+        if (!card) return;
+        const dest = allDestinations[parseInt(card.dataset.destIndex, 10)];
+        if (!dest) return;
+        if (e.target.closest('.trip-card-map-btn')) {
+            showTripDestinationOnMap(dest);
+        } else {
+            showDestinationDetails(dest);
+        }
+    });
+}
+
+// Scroll to the map and open the destination's popup
+function showTripDestinationOnMap(dest) {
+    document.getElementById('map-section').scrollIntoView({ behavior: 'smooth' });
+    setTimeout(() => {
+        map.setView([dest.latitude, dest.longitude], 8);
+        dest.marker.openPopup();
+    }, 500);
+}
+
+// Compute, rank, and render trip suggestions
+function renderTripFinder() {
+    const resultsEl = document.getElementById('tripFinderResults');
+    const summaryEl = document.getElementById('tripFinderSummary');
+    if (!resultsEl || allDestinations.length === 0) return;
+
+    const timeValue = document.getElementById('flightTimeSelect').value;
+    const styleValue = document.getElementById('travelStyleSelect').value;
+    const stages = TRAVEL_STYLES[styleValue];
+
+    const candidates = allDestinations
+        .filter(d => !stages || stages.includes(d.phase))
+        .map(d => ({ dest: d, travel: getTravelInfo(d) }))
+        .filter(({ travel }) => {
+            const hours = estimateFlightHoursValue(travel.km);
+            if (timeValue === 'all') return true;
+            if (timeValue === 'far') return hours >= 9;
+            return hours <= parseFloat(timeValue);
+        });
+
+    // Nonstops first, then shortest flight first
+    candidates.sort((a, b) =>
+        (b.travel.nonstop - a.travel.nonstop) || (a.travel.km - b.travel.km)
+    );
+
+    const shown = candidates.slice(0, TRIP_FINDER_LIMIT);
+
+    if (shown.length === 0) {
+        summaryEl.textContent = '';
+        resultsEl.innerHTML = '<p class="trip-finder-empty">No destinations match — try a longer flight range or a different travel style.</p>';
+        return;
+    }
+
+    summaryEl.textContent = `${candidates.length} destination${candidates.length === 1 ? '' : 's'} match from ${departureCity.name} — showing the ${shown.length} closest`;
+
+    resultsEl.innerHTML = shown.map(({ dest, travel }) => `
+        <div class="trip-card" data-dest-index="${dest.destIndex}">
+            <div class="trip-card-top">
+                <h3>${escapeHTML(dest.displayName)}</h3>
+                ${travel.nonstop ? '<span class="nonstop-badge">✈️ Nonstop from BOS</span>' : ''}
+            </div>
+            <p class="trip-card-country">${escapeHTML(dest.displayCountry)}</p>
+            <span class="trip-card-stage ${dest.phase}">${escapeHTML(dest.displayPhase)}</span>
+            <p class="trip-card-framing">${stageTravelFraming[dest.phase] || ''}</p>
+            <p class="trip-card-travel">${travel.timeLabel} · ${travel.kmLabel} from ${escapeHTML(departureCity.name)}</p>
+            <div class="trip-card-actions">
+                <button class="trip-card-map-btn">See on map</button>
+                <span class="trip-card-details-hint">Click card for details</span>
+            </div>
+        </div>
+    `).join('');
 }
 
 // ===== CASE STUDIES FUNCTIONALITY =====
