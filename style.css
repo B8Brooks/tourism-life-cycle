@@ -2773,3 +2773,77 @@ ul {
 .trip-card-flights-link:hover {
     text-decoration: underline;
 }
+
+/* ===== BEST TIME TO VISIT ===== */
+
+.modal-climate {
+    background: var(--background-color, #f8f9fa);
+    border-radius: 10px;
+    padding: 15px 20px;
+    margin-top: 20px;
+}
+
+.modal-climate h4 {
+    margin: 0 0 8px;
+    color: var(--primary-color);
+}
+
+.climate-summary {
+    margin: 0 0 12px;
+    font-size: 0.95rem;
+}
+
+.month-strip {
+    display: grid;
+    grid-template-columns: repeat(12, 1fr);
+    gap: 4px;
+}
+
+.month-cell {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 6px 2px;
+    border-radius: 6px;
+    background: rgba(0, 0, 0, 0.06);
+    color: var(--text-light);
+    font-size: 0.7rem;
+    text-align: center;
+    cursor: default;
+}
+
+.month-cell.best {
+    background: var(--accent-color);
+    color: white;
+    font-weight: 600;
+}
+
+.month-temp {
+    font-size: 0.65rem;
+    opacity: 0.85;
+}
+
+.climate-note {
+    margin: 10px 0 0;
+    font-size: 0.8rem;
+    color: var(--text-light);
+}
+
+.trip-card-month {
+    display: inline-block;
+    background: #f39c12;
+    color: white;
+    font-size: 0.7rem;
+    font-weight: 600;
+    padding: 3px 10px;
+    border-radius: 20px;
+    margin-left: 6px;
+    white-space: nowrap;
+}
+
+@media (max-width: 768px) {
+    .month-strip {
+        grid-template-columns: repeat(6, 1fr);
+    }
+}

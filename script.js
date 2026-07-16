@@ -276,6 +276,137 @@ function loadDepartureCity() {
     }
 }
 
+// ===== CLIMATE / BEST TIME TO VISIT =====
+
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December'];
+const MONTH_ABBR = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+// Friendly names for Köppen–Geiger climate zones
+const KOPPEN_LABELS = {
+    Af: 'Tropical rainforest', Am: 'Tropical monsoon', Aw: 'Tropical savanna', As: 'Tropical savanna',
+    BWh: 'Hot desert', BWk: 'Cold desert', BSh: 'Hot semi-arid', BSk: 'Cold semi-arid',
+    Csa: 'Hot-summer Mediterranean', Csb: 'Warm-summer Mediterranean', Csc: 'Cold-summer Mediterranean',
+    Cwa: 'Dry-winter subtropical', Cwb: 'Subtropical highland', Cwc: 'Cold subtropical highland',
+    Cfa: 'Humid subtropical', Cfb: 'Oceanic', Cfc: 'Subpolar oceanic',
+    Dsa: 'Continental, dry summer', Dsb: 'Continental, dry summer', Dsc: 'Subarctic, dry summer', Dsd: 'Subarctic, dry summer',
+    Dwa: 'Continental, dry winter', Dwb: 'Continental, dry winter', Dwc: 'Subarctic, dry winter', Dwd: 'Subarctic, dry winter',
+    Dfa: 'Hot-summer continental', Dfb: 'Warm-summer continental', Dfc: 'Subarctic', Dfd: 'Subarctic',
+    ET: 'Tundra', EF: 'Ice cap'
+};
+
+// Comfort band shared with tools/build-climate-data.js
+const CLIMATE_IDEAL_T_MIN = 16, CLIMATE_IDEAL_T_MAX = 29, CLIMATE_HEAVY_RAIN_MM_DAY = 8;
+
+// "Apr–Jun, Sep–Oct" from [4,5,6,9,10]; handles Dec→Jan wraparound
+function formatMonthRanges(best) {
+    if (!best || best.length === 0) return '';
+    if (best.length === 12) return 'Year-round';
+    const set = new Set(best);
+    const ranges = [];
+    for (let m = 1; m <= 12; m++) {
+        const prev = m === 1 ? 12 : m - 1;
+        if (set.has(m) && !set.has(prev)) {
+            let end = m;
+            while (set.has(end === 12 ? 1 : end + 1) && end - m < 11) end = end === 12 ? 1 : end + 1;
+            ranges.push(m === end ? MONTH_ABBR[m - 1] : `${MONTH_ABBR[m - 1]}–${MONTH_ABBR[end - 1]}`);
+        }
+    }
+    return ranges.join(', ');
+}
+
+// "Best time to visit" modal section. Renders a 12-month strip from whatever
+// data is available: measured normals (t/p) when present, otherwise the
+// Köppen-zone estimate produced by tools/build-climate-zones.py.
+function climateSectionHTML(dest) {
+    const climate = dest.climate;
+    if (!climate || !climate.best) return '';
+    const measured = Array.isArray(climate.t);
+    const bestSet = new Set(climate.best);
+    const cells = MONTH_ABBR.map((abbr, i) => {
+        const m = i + 1;
+        let detail = '';
+        if (measured && climate.t[i] !== null) {
+            const rain = climate.p && climate.p[i] !== null ? ` · ${climate.p[i]} mm rain` : '';
+            detail = ` title="Avg high ${climate.t[i]}°C${rain}"`;
+        }
+        const temp = measured && climate.t[i] !== null ? `<span class="month-temp">${climate.t[i]}°</span>` : '';
+        return `<div class="month-cell${bestSet.has(m) ? ' best' : ''}"${detail}><span class="month-abbr">${abbr}</span>${temp}</div>`;
+    }).join('');
+    const zoneLabel = climate.zone ? `${KOPPEN_LABELS[climate.zone] || climate.zone} climate` : '';
+    const sourceNote = measured
+        ? 'Based on recent weather history for this location.'
+        : `Estimate based on the ${zoneLabel ? zoneLabel.toLowerCase() : 'local climate'}${climate.approx ? ' of the surrounding region' : ''} — loading exact figures…`;
+    return `
+        <div class="modal-climate" data-climate-key="${escapeHTML(visitedId(dest.displayName, dest.type))}">
+            <h4>Best Time to Visit</h4>
+            <p class="climate-summary">Best months: <strong>${formatMonthRanges(climate.best)}</strong>${zoneLabel ? ` · ${zoneLabel}` : ''}</p>
+            <div class="month-strip">${cells}</div>
+            <p class="climate-note">${sourceNote}</p>
+        </div>
+    `;
+}
+
+// Upgrade a zone-based estimate to measured monthly normals by fetching two
+// years of daily history from Open-Meteo (free, no key) in the browser.
+// Results are cached in localStorage so each destination is fetched once.
+function upgradeClimate(dest) {
+    if (!dest.climate || Array.isArray(dest.climate.t)) return;
+    const id = visitedId(dest.displayName, dest.type);
+
+    const apply = data => {
+        Object.assign(dest.climate, data);
+        // Re-render the section if this destination's modal is still open
+        const section = document.querySelector(`.modal-climate[data-climate-key="${CSS.escape(id)}"]`);
+        if (section) {
+            const wrapper = document.createElement('div');
+            wrapper.innerHTML = climateSectionHTML(dest);
+            section.replaceWith(wrapper.firstElementChild);
+        }
+    };
+
+    let cache = {};
+    try { cache = JSON.parse(localStorage.getItem('talcClimateCache') || '{}'); } catch (e) { /* corrupt */ }
+    if (cache[id] && Array.isArray(cache[id].t)) {
+        apply(cache[id]);
+        return;
+    }
+
+    const url = 'https://archive-api.open-meteo.com/v1/archive' +
+        `?latitude=${dest.latitude}&longitude=${dest.longitude}` +
+        '&start_date=2023-01-01&end_date=2024-12-31' +
+        '&daily=temperature_2m_max,precipitation_sum&timezone=UTC';
+    fetch(url)
+        .then(r => (r.ok ? r.json() : null))
+        .then(json => {
+            if (!json || !json.daily) return;
+            const { time, temperature_2m_max: tmax, precipitation_sum: prcp } = json.daily;
+            const tSum = new Array(12).fill(0), tN = new Array(12).fill(0);
+            const pSum = new Array(12).fill(0), pN = new Array(12).fill(0);
+            for (let i = 0; i < time.length; i++) {
+                const m = parseInt(time[i].slice(5, 7), 10) - 1;
+                if (typeof tmax[i] === 'number') { tSum[m] += tmax[i]; tN[m]++; }
+                if (typeof prcp[i] === 'number') { pSum[m] += prcp[i]; pN[m]++; }
+            }
+            const t = tSum.map((s, m) => (tN[m] ? Math.round(s / tN[m]) : null));
+            const p = pSum.map((s, m) => (pN[m] ? Math.round((s / pN[m]) * 30.4) : null));
+            const best = [];
+            for (let m = 0; m < 12; m++) {
+                if (t[m] === null) continue;
+                const rainPerDay = p[m] === null ? 0 : p[m] / 30.4;
+                if (t[m] >= CLIMATE_IDEAL_T_MIN && t[m] <= CLIMATE_IDEAL_T_MAX && rainPerDay < CLIMATE_HEAVY_RAIN_MM_DAY) best.push(m + 1);
+            }
+            const data = { t, p, best: best.length ? best : dest.climate.best };
+            delete dest.climate.approx;
+            apply(data);
+            try {
+                cache[id] = data;
+                localStorage.setItem('talcClimateCache', JSON.stringify(cache));
+            } catch (e) { /* storage full / private mode */ }
+        })
+        .catch(() => { /* offline or blocked — the zone estimate stays */ });
+}
+
 // Global variables
 let map;
 let allMarkers = [];
@@ -915,6 +1046,7 @@ function showDestinationDetails(dest) {
         ${caseStudySection}
         ${childLocations}
         ${similarSection}
+        ${climateSectionHTML(dest)}
         ${gettingThereHTML(dest)}
         <div class="modal-coordinates">
             <strong>Coordinates:</strong> ${lat.toFixed(4)}, ${lng.toFixed(4)}
@@ -949,6 +1081,9 @@ function showDestinationDetails(dest) {
     });
 
     modal.classList.add('active');
+
+    // Swap the zone-based seasonality estimate for measured normals
+    upgradeClimate(dest);
 }
 
 // Close modal
@@ -1777,6 +1912,10 @@ const TRAVEL_STYLES = {
 
 const TRIP_FINDER_LIMIT = 12;
 
+// Currently selected travel month (1-12) or null for "Anytime";
+// set by renderTripFinder, read by tripCardHTML for the month badge
+let tripFinderMonth = null;
+
 // Find departure airport candidates for the autocomplete.
 // Empty query shows the biggest hubs; results ranked by route count.
 function searchDepartureAirports(query) {
@@ -1862,6 +2001,8 @@ function initTripFinder() {
 
     flightTimeSelect.addEventListener('change', renderTripFinder);
     travelStyleSelect.addEventListener('change', renderTripFinder);
+    const travelMonthSelect = document.getElementById('travelMonthSelect');
+    if (travelMonthSelect) travelMonthSelect.addEventListener('change', renderTripFinder);
 
     // Delegated clicks: card opens details, map button jumps to the map,
     // visited button toggles been-there (same handler serves both card strips)
@@ -1905,6 +2046,7 @@ function tripCardHTML(dest, travel, because) {
             </div>
             <p class="trip-card-country">${escapeHTML(dest.displayCountry)}</p>
             <span class="trip-card-stage ${dest.phase}">${escapeHTML(dest.displayPhase)}</span>
+            ${tripFinderMonth ? `<span class="trip-card-month">☀️ Great in ${MONTH_NAMES[tripFinderMonth - 1]}</span>` : ''}
             ${because ? `<p class="trip-card-because">Similar to ${escapeHTML(because)}</p>` : ''}
             <p class="trip-card-framing">${stageTravelFraming[dest.phase] || ''}</p>
             <p class="trip-card-travel">${travel.timeLabel} · ${travel.kmLabel} from ${escapeHTML(departureCity.name)}</p>
@@ -1954,10 +2096,20 @@ function renderTripFinder() {
     const timeValue = document.getElementById('flightTimeSelect').value;
     const styleValue = document.getElementById('travelStyleSelect').value;
     const stages = TRAVEL_STYLES[styleValue];
+    const monthValue = document.getElementById('travelMonthSelect')?.value || 'all';
+    tripFinderMonth = monthValue === 'all' ? null : parseInt(monthValue, 10);
 
+    let noClimateCount = 0;
     const candidates = allDestinations
         .filter(d => !d.visited)
         .filter(d => !stages || stages.includes(d.phase))
+        .filter(d => {
+            if (!tripFinderMonth) return true;
+            // A month filter means "known to be good then" — destinations
+            // without climate data are excluded and counted for the summary
+            if (!d.climate || !d.climate.best) { noClimateCount++; return false; }
+            return d.climate.best.includes(tripFinderMonth);
+        })
         .map(d => ({ dest: d, travel: getTravelInfo(d) }))
         .filter(({ travel }) => {
             const hours = estimateFlightHoursValue(travel.km);
@@ -1995,7 +2147,10 @@ function renderTripFinder() {
         return;
     }
 
-    summaryEl.textContent = `${candidates.length} destination${candidates.length === 1 ? '' : 's'} match from ${departureCity.name} — showing the ${shown.length} closest`;
+    const noClimateNote = tripFinderMonth && noClimateCount > 0
+        ? ` · ${noClimateCount} without seasonality data hidden`
+        : '';
+    summaryEl.textContent = `${candidates.length} destination${candidates.length === 1 ? '' : 's'} match from ${departureCity.name} — showing the ${shown.length} closest${noClimateNote}`;
 
     resultsEl.innerHTML = shown.map(({ dest, travel }) => tripCardHTML(dest, travel)).join('');
 }
