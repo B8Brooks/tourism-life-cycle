@@ -2716,3 +2716,60 @@ ul {
         font-size: 1rem;
     }
 }
+
+/* ===== FLIGHT LINKS & DEPARTURE AUTOCOMPLETE ===== */
+
+.departure-wrapper {
+    position: relative;
+}
+
+.departure-wrapper .autocomplete-dropdown {
+    border-radius: 0 0 8px 8px;
+    z-index: 1100;
+}
+
+.departure-item .autocomplete-name strong {
+    color: var(--accent-color);
+}
+
+.airport-line {
+    margin: 10px 0 0;
+    color: var(--text-light);
+}
+
+.flight-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 12px;
+}
+
+.flight-link {
+    display: inline-block;
+    padding: 8px 16px;
+    background: var(--accent-color);
+    color: white;
+    border-radius: 20px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition: background var(--transition-fast), transform var(--transition-fast);
+}
+
+.flight-link:hover {
+    background: var(--primary-color);
+    transform: translateY(-1px);
+}
+
+.trip-card-flights-link {
+    margin-left: auto;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--accent-color);
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.trip-card-flights-link:hover {
+    text-decoration: underline;
+}
