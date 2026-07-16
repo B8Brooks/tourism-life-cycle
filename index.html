@@ -53,6 +53,7 @@
                 <a href="#theory" class="nav-link">Theory</a>
                 <a href="#map-section" class="nav-link">Explore Map</a>
                 <a href="#trip-finder" class="nav-link">Trip Finder</a>
+                <a href="#trip-builder" class="nav-link">My Trips</a>
                 <a href="#analysis" class="nav-link">Analysis</a>
                 <a href="#stages" class="nav-link">Stages</a>
             </nav>
@@ -321,6 +322,7 @@
                         <p class="watch-list-empty">No destinations in your watch list yet. Click the star icon on any destination to add it.</p>
                     </div>
                     <div class="watch-list-footer">
+                        <button onclick="addWatchListToTrip()" class="watch-list-to-trip">Add all to trip</button>
                         <button onclick="clearWatchList()" class="clear-watch-list">Clear All</button>
                     </div>
                 </div>
@@ -399,6 +401,30 @@
             <div id="tripFinderPersonalized" class="trip-finder-personalized"></div>
             <div id="tripFinderSummary" class="trip-finder-summary"></div>
             <div id="tripFinderResults" class="trip-finder-results"></div>
+        </div>
+    </section>
+
+    <!-- Trip Builder Section -->
+    <section id="trip-builder" class="trip-builder-section">
+        <div class="container">
+            <h2 class="section-title">My Trips</h2>
+            <p class="trip-builder-intro">Turn ideas into an itinerary — add stops with the "+ Trip" button on any destination, put them in order, and rough out nights per stop.</p>
+
+            <div class="trip-builder-toolbar">
+                <select id="tripSelect"></select>
+                <button id="tripNewBtn">+ New trip</button>
+                <button id="tripRenameBtn">Rename</button>
+                <button id="tripDeleteBtn" class="trip-danger-btn">Delete</button>
+            </div>
+
+            <div id="tripStops" class="trip-stops"></div>
+            <div id="tripTotals" class="trip-totals"></div>
+
+            <div class="trip-builder-actions">
+                <button id="tripShowRouteBtn">Show route on map</button>
+                <button id="tripShareBtn">Copy share link</button>
+                <button id="tripDownloadBtn">Download JSON</button>
+            </div>
         </div>
     </section>
 

@@ -700,6 +700,8 @@ function processDestinations(data) {
     generateInsights();
     loadVisitedList();
     renderTripFinder();
+    renderTripBuilder();
+    importSharedTripFromHash();
 }
 
 // Unified filter function
@@ -1031,6 +1033,9 @@ function showDestinationDetails(dest) {
             <button class="visited-toggle ${visitedNow ? 'active' : ''}" title="${visitedNow ? "I've been here" : 'Mark as visited'}">
                 &#10003;
             </button>
+            <button class="trip-add-btn ${isInActiveTrip(dest) ? 'active' : ''}" title="${isInActiveTrip(dest) ? 'In your trip' : 'Add to trip'}">
+                &#43;
+            </button>
             <p class="country">${escapeHTML(country)}</p>
             ${typeLabel}
             ${parentInfo}
@@ -1064,6 +1069,13 @@ function showDestinationDetails(dest) {
         toggleVisited(dest);
         this.classList.toggle('active');
         this.title = this.classList.contains('active') ? "I've been here" : 'Mark as visited';
+    });
+
+    modalBody.querySelector('.trip-add-btn').addEventListener('click', function() {
+        if (addToTrip(dest)) {
+            this.classList.add('active');
+            this.title = 'In your trip';
+        }
     });
 
     if (relatedCaseStudy) {
@@ -1846,6 +1858,348 @@ function visitedBtnLabel(visited) {
     return visited ? '✓ Been here' : 'Been here?';
 }
 
+// ===== TRIP BUILDER (ITINERARY) FUNCTIONALITY =====
+
+let trips = [];
+let activeTripId = null;
+let tripRouteLayer = null; // lazy L.layerGroup for the itinerary route
+
+function loadTrips() {
+    try {
+        const stored = localStorage.getItem('talcTrips');
+        if (stored) trips = JSON.parse(stored);
+        activeTripId = localStorage.getItem('talcActiveTripId');
+    } catch (e) { /* private mode / corrupt data */ }
+    if (!trips.find(t => t.id === activeTripId)) activeTripId = trips[0]?.id || null;
+    renderTripBuilder();
+}
+
+function saveTrips() {
+    try {
+        localStorage.setItem('talcTrips', JSON.stringify(trips));
+        if (activeTripId) localStorage.setItem('talcActiveTripId', activeTripId);
+    } catch (e) { /* private mode */ }
+    renderTripBuilder();
+}
+
+function getActiveTrip() {
+    return trips.find(t => t.id === activeTripId) || null;
+}
+
+function createTrip(name) {
+    const trip = {
+        id: `trip_${Date.now()}_${Math.floor(Math.random() * 1e4)}`,
+        name: name || `Trip ${trips.length + 1}`,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        stops: []
+    };
+    trips.push(trip);
+    activeTripId = trip.id;
+    return trip;
+}
+
+// Rough starting point: countries take longer than single spots, and
+// early-stage places need extra travel/logistics time
+function defaultNights(dest) {
+    let nights = dest.type === 'country' ? 5 : 3;
+    if (dest.phase === 'exploration' || dest.phase === 'involvement') nights += 1;
+    return nights;
+}
+
+// Add a destination (from allDestinations) to the active trip,
+// creating a first trip automatically when none exists
+function addToTrip(dest) {
+    let trip = getActiveTrip();
+    if (!trip) trip = createTrip('My Trip');
+    const id = visitedId(dest.displayName, dest.type);
+    if (trip.stops.some(s => s.id === id)) return false;
+    trip.stops.push({
+        id: id,
+        name: dest.displayName,
+        country: dest.displayCountry,
+        phase: dest.displayPhase,
+        type: dest.type,
+        lat: dest.latitude,
+        lng: dest.longitude,
+        nights: defaultNights(dest)
+    });
+    trip.updatedAt = new Date().toISOString();
+    saveTrips();
+    return true;
+}
+
+function isInActiveTrip(dest) {
+    const trip = getActiveTrip();
+    if (!trip) return false;
+    return trip.stops.some(s => s.id === visitedId(dest.displayName, dest.type));
+}
+
+// Add every watch-list destination to the active trip
+function addWatchListToTrip() {
+    if (watchList.length === 0) return;
+    let trip = getActiveTrip();
+    if (!trip) trip = createTrip('My Trip');
+    let added = 0;
+    watchList.forEach(item => {
+        if (trip.stops.some(s => s.id === item.id)) return;
+        const dest = allDestinations.find(d => visitedId(d.displayName, d.type) === item.id);
+        trip.stops.push({
+            id: item.id,
+            name: item.name,
+            country: item.country,
+            phase: item.phase,
+            type: item.type,
+            lat: Number(item.latitude),
+            lng: Number(item.longitude),
+            nights: dest ? defaultNights(dest) : 3
+        });
+        added++;
+    });
+    if (added > 0) {
+        trip.updatedAt = new Date().toISOString();
+        saveTrips();
+    }
+    document.getElementById('trip-builder').scrollIntoView({ behavior: 'smooth' });
+}
+
+function renderTripBuilder() {
+    const select = document.getElementById('tripSelect');
+    const stopsEl = document.getElementById('tripStops');
+    const totalsEl = document.getElementById('tripTotals');
+    if (!select || !stopsEl) return;
+
+    select.innerHTML = trips.length === 0
+        ? '<option value="">No trips yet</option>'
+        : trips.map(t => `<option value="${escapeHTML(t.id)}">${escapeHTML(t.name)} (${t.stops.length} stop${t.stops.length === 1 ? '' : 's'})</option>`).join('');
+    if (activeTripId) select.value = activeTripId;
+
+    const trip = getActiveTrip();
+    if (!trip || trip.stops.length === 0) {
+        stopsEl.innerHTML = `<p class="trip-stops-empty">${trip
+            ? 'No stops yet — add destinations with the "+ Trip" button on trip cards, in the destination details, or from your watch list.'
+            : 'Create a trip, then add destinations with the "+ Trip" button anywhere in the app.'}</p>`;
+        totalsEl.innerHTML = '';
+        return;
+    }
+
+    stopsEl.innerHTML = trip.stops.map((stop, i) => `
+        <div class="trip-stop" data-stop-index="${i}">
+            <span class="trip-stop-num">${i + 1}</span>
+            <div class="trip-stop-info">
+                <span class="trip-stop-name">${escapeHTML(stop.name)}</span>
+                <span class="trip-stop-country">${escapeHTML(stop.country)}</span>
+                <span class="trip-stop-phase ${escapeHTML((stop.phase || '').toLowerCase())}">${escapeHTML(stop.phase || '')}</span>
+            </div>
+            <label class="trip-stop-nights">Nights
+                <input type="number" class="stop-nights-input" value="${Number(stop.nights) || 3}" min="1" max="60">
+            </label>
+            <div class="trip-stop-controls">
+                <button class="stop-up" title="Move up" ${i === 0 ? 'disabled' : ''}>↑</button>
+                <button class="stop-down" title="Move down" ${i === trip.stops.length - 1 ? 'disabled' : ''}>↓</button>
+                <button class="stop-remove" title="Remove stop">&times;</button>
+            </div>
+        </div>
+    `).join('');
+
+    // Totals: nights plus rough air distance/time along the route,
+    // starting from the current departure city
+    let totalKm = 0;
+    let prev = { lat: departureCity.lat, lng: departureCity.lng };
+    trip.stops.forEach(stop => {
+        totalKm += haversineKm(prev.lat, prev.lng, stop.lat, stop.lng);
+        prev = stop;
+    });
+    const totalNights = trip.stops.reduce((sum, s) => sum + (Number(s.nights) || 0), 0);
+    const flightHours = Math.round(trip.stops.length * 0.5 + totalKm / 750);
+    totalsEl.innerHTML = `
+        <span><strong>${trip.stops.length}</strong> stop${trip.stops.length === 1 ? '' : 's'}</span>
+        <span><strong>${totalNights}</strong> night${totalNights === 1 ? '' : 's'}</span>
+        <span><strong>${Math.round(totalKm).toLocaleString('en-US')}</strong> km from ${escapeHTML(departureCity.name)}</span>
+        <span>~<strong>${flightHours}</strong>h total in the air</span>
+    `;
+}
+
+// Draw the active trip as a dashed route on the main map
+function showTripRoute() {
+    const trip = getActiveTrip();
+    if (!trip || trip.stops.length === 0 || !map) return;
+    if (!tripRouteLayer) tripRouteLayer = L.layerGroup().addTo(map);
+    tripRouteLayer.clearLayers();
+
+    const points = [[departureCity.lat, departureCity.lng], ...trip.stops.map(s => [s.lat, s.lng])];
+    tripRouteLayer.addLayer(L.polyline(points, {
+        color: '#e67e22', weight: 3, dashArray: '8,6', opacity: 0.85
+    }));
+    tripRouteLayer.addLayer(L.circleMarker(points[0], {
+        radius: 6, fillColor: '#2c3e50', color: '#fff', weight: 2, fillOpacity: 1
+    }).bindTooltip(`Home: ${departureCity.name}`));
+    trip.stops.forEach((stop, i) => {
+        tripRouteLayer.addLayer(L.marker([stop.lat, stop.lng], {
+            icon: L.divIcon({
+                className: 'trip-route-num',
+                html: `<span>${i + 1}</span>`,
+                iconSize: [24, 24],
+                iconAnchor: [12, 12]
+            })
+        }).bindTooltip(`${i + 1}. ${stop.name} — ${stop.nights} night${stop.nights === 1 ? '' : 's'}`));
+    });
+
+    document.getElementById('map-section').scrollIntoView({ behavior: 'smooth' });
+    setTimeout(() => map.fitBounds(L.latLngBounds(points).pad(0.2)), 400);
+}
+
+// UTF-8-safe base64url helpers for share links
+function encodeTripHash(trip) {
+    const payload = JSON.stringify({ n: trip.name, s: trip.stops.map(s => [s.id, s.nights]) });
+    return btoa(unescape(encodeURIComponent(payload)))
+        .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function decodeTripHash(hash) {
+    const b64 = hash.replace(/-/g, '+').replace(/_/g, '/');
+    return JSON.parse(decodeURIComponent(escape(atob(b64))));
+}
+
+function copyTripShareLink() {
+    const trip = getActiveTrip();
+    if (!trip || trip.stops.length === 0) return;
+    const url = `${location.origin}${location.pathname}#trip=${encodeTripHash(trip)}`;
+    const done = () => {
+        const btn = document.getElementById('tripShareBtn');
+        if (!btn) return;
+        const original = btn.textContent;
+        btn.textContent = '✓ Link copied';
+        setTimeout(() => { btn.textContent = original; }, 2000);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(done).catch(() => prompt('Copy this link:', url));
+    } else {
+        prompt('Copy this link:', url);
+    }
+}
+
+function downloadTripJSON() {
+    const trip = getActiveTrip();
+    if (!trip) return;
+    const blob = new Blob([JSON.stringify(trip, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${trip.name.replace(/[^\w-]+/g, '_').toLowerCase() || 'trip'}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+}
+
+// If the page was opened via a share link, offer to import the trip.
+// Runs after the CSV loads so stop ids can be resolved to live destinations.
+function importSharedTripFromHash() {
+    if (!location.hash.startsWith('#trip=')) return;
+    let payload = null;
+    try { payload = decodeTripHash(location.hash.slice(6)); } catch (e) { return; }
+    if (!payload || !Array.isArray(payload.s) || payload.s.length === 0) return;
+
+    const byId = new Map(allDestinations.map(d => [visitedId(d.displayName, d.type), d]));
+    const stops = [];
+    let skipped = 0;
+    payload.s.forEach(([id, nights]) => {
+        const dest = byId.get(String(id));
+        if (!dest) { skipped++; return; }
+        stops.push({
+            id: String(id),
+            name: dest.displayName,
+            country: dest.displayCountry,
+            phase: dest.displayPhase,
+            type: dest.type,
+            lat: dest.latitude,
+            lng: dest.longitude,
+            nights: Math.max(1, Math.min(60, parseInt(nights, 10) || 3))
+        });
+    });
+    if (stops.length === 0) return;
+
+    const name = String(payload.n || 'Shared trip').slice(0, 60);
+    const note = skipped > 0 ? ` (${skipped} unknown stop${skipped === 1 ? '' : 's'} skipped)` : '';
+    if (!confirm(`Import shared trip "${name}" with ${stops.length} stop${stops.length === 1 ? '' : 's'}${note}?`)) return;
+
+    const trip = createTrip(name);
+    trip.stops = stops;
+    saveTrips();
+    history.replaceState(null, '', location.pathname + location.search);
+    document.getElementById('trip-builder').scrollIntoView({ behavior: 'smooth' });
+}
+
+// Wire up trip builder controls
+document.addEventListener('DOMContentLoaded', function() {
+    const select = document.getElementById('tripSelect');
+    const stopsEl = document.getElementById('tripStops');
+    if (!select || !stopsEl) return;
+
+    loadTrips();
+
+    select.addEventListener('change', function() {
+        activeTripId = this.value || null;
+        try { if (activeTripId) localStorage.setItem('talcActiveTripId', activeTripId); } catch (e) { /* private mode */ }
+        renderTripBuilder();
+    });
+    document.getElementById('tripNewBtn').addEventListener('click', function() {
+        const name = prompt('Name your trip:', `Trip ${trips.length + 1}`);
+        if (name === null) return;
+        createTrip(name.trim().slice(0, 60) || undefined);
+        saveTrips();
+    });
+    document.getElementById('tripRenameBtn').addEventListener('click', function() {
+        const trip = getActiveTrip();
+        if (!trip) return;
+        const name = prompt('Rename trip:', trip.name);
+        if (name === null || !name.trim()) return;
+        trip.name = name.trim().slice(0, 60);
+        trip.updatedAt = new Date().toISOString();
+        saveTrips();
+    });
+    document.getElementById('tripDeleteBtn').addEventListener('click', function() {
+        const trip = getActiveTrip();
+        if (!trip) return;
+        if (!confirm(`Delete trip "${trip.name}"?`)) return;
+        trips = trips.filter(t => t.id !== trip.id);
+        activeTripId = trips[0]?.id || null;
+        saveTrips();
+    });
+    document.getElementById('tripShowRouteBtn').addEventListener('click', showTripRoute);
+    document.getElementById('tripShareBtn').addEventListener('click', copyTripShareLink);
+    document.getElementById('tripDownloadBtn').addEventListener('click', downloadTripJSON);
+
+    // Stop rows: reorder / remove / open details / edit nights
+    stopsEl.addEventListener('click', function(e) {
+        const row = e.target.closest('.trip-stop');
+        const trip = getActiveTrip();
+        if (!row || !trip) return;
+        const i = parseInt(row.dataset.stopIndex, 10);
+        if (e.target.closest('.stop-up') && i > 0) {
+            [trip.stops[i - 1], trip.stops[i]] = [trip.stops[i], trip.stops[i - 1]];
+            saveTrips();
+        } else if (e.target.closest('.stop-down') && i < trip.stops.length - 1) {
+            [trip.stops[i + 1], trip.stops[i]] = [trip.stops[i], trip.stops[i + 1]];
+            saveTrips();
+        } else if (e.target.closest('.stop-remove')) {
+            trip.stops.splice(i, 1);
+            saveTrips();
+        } else if (e.target.closest('.trip-stop-info')) {
+            const dest = allDestinations.find(d => visitedId(d.displayName, d.type) === trip.stops[i].id);
+            if (dest) showDestinationDetails(dest);
+        }
+    });
+    stopsEl.addEventListener('change', function(e) {
+        const input = e.target.closest('.stop-nights-input');
+        const row = e.target.closest('.trip-stop');
+        const trip = getActiveTrip();
+        if (!input || !row || !trip) return;
+        const i = parseInt(row.dataset.stopIndex, 10);
+        trip.stops[i].nights = Math.max(1, Math.min(60, parseInt(input.value, 10) || 1));
+        trip.updatedAt = new Date().toISOString();
+        saveTrips();
+    });
+});
+
 // ===== EXPLORE SIMILAR FUNCTIONALITY =====
 
 const STAGE_ORDER = ['exploration', 'involvement', 'development', 'consolidation', 'stagnation', 'decline', 'rejuvenation'];
@@ -1994,6 +2348,7 @@ function initTripFinder() {
         departureDropdown.classList.add('hidden');
         departureInput.blur();
         renderTripFinder();
+        renderTripBuilder(); // totals show distance from the departure city
     });
     document.addEventListener('click', function(e) {
         if (!e.target.closest('.departure-wrapper')) departureDropdown.classList.add('hidden');
@@ -2013,6 +2368,11 @@ function initTripFinder() {
         if (!dest) return;
         if (e.target.closest('.trip-card-flights-link')) {
             return; // let the link open in a new tab without opening the modal
+        }
+        if (e.target.closest('.trip-card-trip-btn')) {
+            addToTrip(dest);
+            e.target.closest('.trip-card-trip-btn').textContent = '✓ In trip';
+            return;
         }
         if (e.target.closest('.trip-card-visited-btn')) {
             toggleVisited(dest); // re-renders the trip finder
@@ -2053,6 +2413,7 @@ function tripCardHTML(dest, travel, because) {
             <div class="trip-card-actions">
                 <button class="trip-card-map-btn">See on map</button>
                 <button class="trip-card-visited-btn">${visitedBtnLabel(dest.visited)}</button>
+                <button class="trip-card-trip-btn" title="Add to trip">${isInActiveTrip(dest) ? '✓ In trip' : '+ Trip'}</button>
                 <a class="trip-card-flights-link" href="${travel.links.google}" target="_blank" rel="noopener">Find flights ↗</a>
             </div>
         </div>
