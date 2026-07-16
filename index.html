@@ -369,6 +369,21 @@
                     </select>
                 </div>
                 <div class="control-group">
+                    <label for="regionSelect">Region</label>
+                    <select id="regionSelect">
+                        <option value="all">Anywhere</option>
+                        <option value="europe">Europe</option>
+                        <option value="asia">Asia</option>
+                        <option value="middle east">Middle East</option>
+                        <option value="africa">Africa</option>
+                        <option value="north america">North America</option>
+                        <option value="central america">Central America</option>
+                        <option value="south america">South America</option>
+                        <option value="caribbean">Caribbean</option>
+                        <option value="oceania">Oceania</option>
+                    </select>
+                </div>
+                <div class="control-group">
                     <label for="travelMonthSelect">Travel month</label>
                     <select id="travelMonthSelect">
                         <option value="all">Anytime</option>
@@ -398,6 +413,12 @@
                 </div>
             </div>
 
+            <div class="trip-finder-extra-actions">
+                <button id="surpriseMeBtn" title="Open a random destination matching your filters">🎲 Surprise me</button>
+                <button id="quizOpenBtn">✨ Build my travel profile</button>
+            </div>
+
+            <div id="quizMatches" class="quiz-matches"></div>
             <div id="tripFinderPersonalized" class="trip-finder-personalized"></div>
             <div id="tripFinderSummary" class="trip-finder-summary"></div>
             <div id="tripFinderResults" class="trip-finder-results"></div>
@@ -546,6 +567,16 @@
         <div class="modal-content case-study-modal-content">
             <span class="close-modal" onclick="closeCaseStudyModal()">&times;</span>
             <div id="caseStudyBody">
+                <!-- Populated dynamically -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Travel Profile Quiz Modal -->
+    <div id="quizModal" class="modal">
+        <div class="modal-content quiz-modal-content">
+            <span class="close-modal" onclick="closeQuizModal()">&times;</span>
+            <div id="quizBody">
                 <!-- Populated dynamically -->
             </div>
         </div>

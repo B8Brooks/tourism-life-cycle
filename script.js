@@ -407,6 +407,38 @@ function upgradeClimate(dest) {
         .catch(() => { /* offline or blocked — the zone estimate stays */ });
 }
 
+// ===== WORLD REGIONS =====
+
+const REGION_COUNTRIES = {
+    "europe": ["albania", "andorra", "armenia", "austria", "azerbaijan", "belarus", "belgium", "bosnia and herzegovina", "bulgaria", "croatia", "cyprus", "czech republic", "denmark", "estonia", "faroe islands", "finland", "france", "georgia", "germany", "greece", "hungary", "iceland", "ireland", "italy", "jersey", "kosovo", "latvia", "liechtenstein", "lithuania", "luxembourg", "malta", "moldova", "monaco", "montenegro", "netherlands", "north macedonia", "norway", "poland", "portugal", "romania", "russia", "san marino", "serbia", "slovakia", "slovenia", "spain", "sweden", "switzerland", "uk", "ukraine", "united kingdom", "vatican city"],
+    "asia": ["afghanistan", "bangladesh", "bhutan", "brunei", "cambodia", "china", "hong kong", "india", "indonesia", "japan", "kazakhstan", "kyrgyzstan", "laos", "macau", "malaysia", "maldives", "mongolia", "myanmar", "nepal", "north korea", "pakistan", "philippines", "singapore", "south korea", "sri lanka", "taiwan", "tajikistan", "thailand", "timor-leste", "turkmenistan", "uzbekistan", "vietnam"],
+    "middle east": ["bahrain", "iran", "iraq", "israel", "jordan", "kuwait", "lebanon", "oman", "palestine", "qatar", "saudi arabia", "syria", "turkey", "uae", "united arab emirates", "yemen"],
+    "africa": ["algeria", "angola", "benin", "botswana", "burkina faso", "burundi", "cameroon", "cape verde", "central african republic", "chad", "comoros", "djibouti", "dr congo", "egypt", "equatorial guinea", "eritrea", "eswatini", "ethiopia", "gabon", "gambia", "ghana", "guinea", "guinea-bissau", "ivory coast", "kenya", "lesotho", "liberia", "libya", "madagascar", "malawi", "mali", "mauritania", "mauritius", "morocco", "mozambique", "namibia", "niger", "nigeria", "republic of congo", "rwanda", "saint helena", "senegal", "seychelles", "sierra leone", "somalia", "south africa", "south sudan", "sudan", "são tomé and príncipe", "tanzania", "togo", "tristan da cunha", "tunisia", "uganda", "zambia", "zimbabwe"],
+    "north america": ["canada", "greenland", "mexico", "puerto rico", "united states", "usa"],
+    "central america": ["belize", "costa rica", "el salvador", "guatemala", "honduras", "nicaragua", "panama"],
+    "south america": ["argentina", "bolivia", "brazil", "chile", "colombia", "ecuador", "falkland islands", "guyana", "paraguay", "peru", "suriname", "uruguay", "venezuela"],
+    "oceania": ["american samoa", "australia", "cook islands", "fiji", "french polynesia", "kiribati", "marshall islands", "micronesia", "nauru", "new caledonia", "new zealand", "niue", "palau", "papua new guinea", "pitcairn islands", "samoa", "solomon islands", "tokelau", "tonga", "tuvalu", "vanuatu"],
+    "caribbean": ["anguilla", "antigua", "antigua and barbuda", "aruba", "bahamas", "barbados", "bermuda", "bonaire", "british virgin islands", "cayman islands", "cuba", "curaçao", "dominica", "dominican republic", "grenada", "haiti", "jamaica", "montserrat", "sint maarten", "st. kitts and nevis", "st. lucia", "st. vincent and the grenadines", "trinidad and tobago", "turks and caicos", "united states virgin islands", "us virgin islands"],
+    "polar": ["antarctica", "french southern territories", "southern indian ocean"],
+    "other": ["multiple countries"]
+};
+
+const COUNTRY_TO_REGION = new Map();
+Object.entries(REGION_COUNTRIES).forEach(([region, countries]) =>
+    countries.forEach(c => COUNTRY_TO_REGION.set(c, region)));
+
+function getRegionForCountry(country) {
+    const lc = (country || '').toLowerCase().trim();
+    if (COUNTRY_TO_REGION.has(lc)) return COUNTRY_TO_REGION.get(lc);
+    // Border areas like "Argentina/Chile" get the first country's region
+    const first = lc.split('/')[0].trim();
+    return COUNTRY_TO_REGION.get(first) || 'other';
+}
+
+function regionDisplayName(region) {
+    return region.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+}
+
 // Global variables
 let map;
 let allMarkers = [];
@@ -634,7 +666,8 @@ function processDestinations(data) {
             stage_2020: (dest.stage_2020 || '').toLowerCase().trim(),
             hasHistoricalData: !!(dest.stage_1980 || dest.stage_1990 || dest.stage_2000 || dest.stage_2010 || dest.stage_2020),
             airport: DEST_AIRPORTS ? DEST_AIRPORTS[uniqueKey] || null : null,
-            climate: CLIMATE ? CLIMATE[uniqueKey] || null : null
+            climate: CLIMATE ? CLIMATE[uniqueKey] || null : null,
+            region: getRegionForCountry(country)
         };
 
         // Index child location airports under their country for nonstop checks
@@ -1111,10 +1144,11 @@ document.addEventListener('click', function(e) {
     }
 });
 
-// Close modal on Escape key
+// Close modals on Escape key
 document.addEventListener('keydown', function(e) {
     if (e.key === 'Escape') {
         closeModal();
+        closeQuizModal();
     }
 });
 
@@ -1396,40 +1430,10 @@ function initRegionalDistributionChart() {
     const ctx = document.getElementById('regionalDistribution');
     if (!ctx) return;
 
-    // Define regions based on country
-    const regionMapping = {
-        'europe': ['france', 'germany', 'italy', 'spain', 'portugal', 'uk', 'united kingdom', 'netherlands', 'belgium', 'austria', 'switzerland', 'greece', 'czech republic', 'poland', 'hungary', 'croatia', 'ireland', 'denmark', 'sweden', 'norway', 'finland', 'russia', 'ukraine', 'romania', 'bulgaria', 'serbia', 'montenegro', 'albania', 'north macedonia', 'bosnia and herzegovina', 'slovenia', 'slovakia', 'latvia', 'lithuania', 'estonia', 'malta', 'cyprus', 'iceland', 'monaco', 'luxembourg', 'liechtenstein', 'andorra', 'san marino', 'vatican city', 'moldova', 'belarus', 'kosovo', 'georgia'],
-        'asia': ['china', 'japan', 'south korea', 'india', 'thailand', 'vietnam', 'indonesia', 'malaysia', 'philippines', 'singapore', 'hong kong', 'taiwan', 'myanmar', 'cambodia', 'laos', 'nepal', 'sri lanka', 'bangladesh', 'pakistan', 'mongolia', 'bhutan', 'maldives', 'brunei', 'timor-leste', 'macau'],
-        'middle east': ['uae', 'united arab emirates', 'qatar', 'saudi arabia', 'oman', 'bahrain', 'kuwait', 'israel', 'jordan', 'lebanon', 'turkey', 'iran', 'iraq', 'syria', 'yemen', 'palestine'],
-        'africa': ['south africa', 'egypt', 'morocco', 'kenya', 'tanzania', 'ethiopia', 'nigeria', 'ghana', 'senegal', 'tunisia', 'madagascar', 'namibia', 'botswana', 'zimbabwe', 'zambia', 'mozambique', 'rwanda', 'uganda', 'mauritius', 'seychelles'],
-        'north america': ['usa', 'united states', 'canada', 'mexico', 'puerto rico'],
-        'central america': ['belize', 'guatemala', 'honduras', 'el salvador', 'nicaragua', 'costa rica', 'panama'],
-        'south america': ['brazil', 'argentina', 'chile', 'peru', 'colombia', 'ecuador', 'bolivia', 'uruguay', 'paraguay', 'venezuela', 'guyana', 'suriname'],
-        'oceania': ['australia', 'new zealand', 'fiji', 'papua new guinea', 'samoa', 'tonga', 'vanuatu', 'solomon islands', 'palau', 'micronesia'],
-        'caribbean': ['jamaica', 'cuba', 'dominican republic', 'bahamas', 'barbados', 'trinidad and tobago', 'haiti', 'aruba', 'cayman islands', 'bermuda', 'antigua', 'st. lucia', 'grenada']
-    };
-
+    // Count destinations per region (assigned in processDestinations)
     const regionCounts = {};
-    Object.keys(regionMapping).forEach(region => {
-        regionCounts[region] = 0;
-    });
-    regionCounts['other'] = 0;
-
     allDestinations.forEach(dest => {
-        const country = dest.country.toLowerCase();
-        let found = false;
-
-        for (const [region, countries] of Object.entries(regionMapping)) {
-            if (countries.some(c => country.includes(c) || c.includes(country))) {
-                regionCounts[region]++;
-                found = true;
-                break;
-            }
-        }
-
-        if (!found) {
-            regionCounts['other']++;
-        }
+        regionCounts[dest.region] = (regionCounts[dest.region] || 0) + 1;
     });
 
     // Filter out regions with 0 destinations and sort
@@ -1437,9 +1441,7 @@ function initRegionalDistributionChart() {
         .filter(([_, count]) => count > 0)
         .sort((a, b) => b[1] - a[1]);
 
-    const labels = sortedRegions.map(([region]) =>
-        region.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')
-    );
+    const labels = sortedRegions.map(([region]) => regionDisplayName(region));
     const data = sortedRegions.map(([_, count]) => count);
 
     const barColors = [
@@ -2358,6 +2360,13 @@ function initTripFinder() {
     travelStyleSelect.addEventListener('change', renderTripFinder);
     const travelMonthSelect = document.getElementById('travelMonthSelect');
     if (travelMonthSelect) travelMonthSelect.addEventListener('change', renderTripFinder);
+    const regionSelect = document.getElementById('regionSelect');
+    if (regionSelect) regionSelect.addEventListener('change', renderTripFinder);
+
+    const surpriseBtn = document.getElementById('surpriseMeBtn');
+    if (surpriseBtn) surpriseBtn.addEventListener('click', surpriseMe);
+    const quizBtn = document.getElementById('quizOpenBtn');
+    if (quizBtn) quizBtn.addEventListener('click', openQuizModal);
 
     // Delegated clicks: card opens details, map button jumps to the map,
     // visited button toggles been-there (same handler serves both card strips)
@@ -2385,6 +2394,13 @@ function initTripFinder() {
     resultsEl.addEventListener('click', handleTripCardClick);
     const personalizedEl = document.getElementById('tripFinderPersonalized');
     if (personalizedEl) personalizedEl.addEventListener('click', handleTripCardClick);
+    const quizMatchesEl = document.getElementById('quizMatches');
+    if (quizMatchesEl) quizMatchesEl.addEventListener('click', function(e) {
+        if (e.target.closest('.quiz-retake-btn')) return; // has its own handler
+        handleTripCardClick(e);
+    });
+
+    loadQuizPrefs();
 }
 
 // Scroll to the map and open the destination's popup
@@ -2447,16 +2463,13 @@ function getPersonalizedSuggestions(candidates, limit = 6) {
         .slice(0, limit);
 }
 
-// Compute, rank, and render trip suggestions
-function renderTripFinder() {
-    const resultsEl = document.getElementById('tripFinderResults');
-    const summaryEl = document.getElementById('tripFinderSummary');
-    const personalizedEl = document.getElementById('tripFinderPersonalized');
-    if (!resultsEl || allDestinations.length === 0) return;
-
+// Unvisited destinations matching the current Trip Finder filters
+// (style, region, month, flight time), each paired with travel info
+function getTripFinderCandidates() {
     const timeValue = document.getElementById('flightTimeSelect').value;
     const styleValue = document.getElementById('travelStyleSelect').value;
     const stages = TRAVEL_STYLES[styleValue];
+    const regionValue = document.getElementById('regionSelect')?.value || 'all';
     const monthValue = document.getElementById('travelMonthSelect')?.value || 'all';
     tripFinderMonth = monthValue === 'all' ? null : parseInt(monthValue, 10);
 
@@ -2464,6 +2477,7 @@ function renderTripFinder() {
     const candidates = allDestinations
         .filter(d => !d.visited)
         .filter(d => !stages || stages.includes(d.phase))
+        .filter(d => regionValue === 'all' || d.region === regionValue)
         .filter(d => {
             if (!tripFinderMonth) return true;
             // A month filter means "known to be good then" — destinations
@@ -2478,6 +2492,17 @@ function renderTripFinder() {
             if (timeValue === 'far') return hours >= 9;
             return hours <= parseFloat(timeValue);
         });
+    return { candidates, noClimateCount };
+}
+
+// Compute, rank, and render trip suggestions
+function renderTripFinder() {
+    const resultsEl = document.getElementById('tripFinderResults');
+    const summaryEl = document.getElementById('tripFinderSummary');
+    const personalizedEl = document.getElementById('tripFinderPersonalized');
+    if (!resultsEl || allDestinations.length === 0) return;
+
+    const { candidates, noClimateCount } = getTripFinderCandidates();
 
     // Nonstops first, then shortest flight first
     candidates.sort((a, b) =>
@@ -2514,7 +2539,267 @@ function renderTripFinder() {
     summaryEl.textContent = `${candidates.length} destination${candidates.length === 1 ? '' : 's'} match from ${departureCity.name} — showing the ${shown.length} closest${noClimateNote}`;
 
     resultsEl.innerHTML = shown.map(({ dest, travel }) => tripCardHTML(dest, travel)).join('');
+
+    // Profile matches re-rank whenever departure/filters change
+    renderQuizMatches();
 }
+
+// ===== SURPRISE ME + TRAVEL PROFILE QUIZ =====
+
+// Open a random destination that matches the current Trip Finder filters,
+// weighted toward places with a nonstop flight
+function surpriseMe() {
+    const { candidates } = getTripFinderCandidates();
+    if (candidates.length === 0) return;
+    const pool = [];
+    candidates.forEach(c => {
+        pool.push(c.dest);
+        if (c.travel.nonstop) pool.push(c.dest); // 2× weight
+    });
+    showDestinationDetails(pool[Math.floor(Math.random() * pool.length)]);
+}
+
+// How each TALC stage scores (1-5) on the dimensions the quiz asks about
+const STAGE_SCORES = {
+    exploration: { crowds: 1, authenticity: 5, comfort: 1 },
+    involvement: { crowds: 2, authenticity: 5, comfort: 2 },
+    development: { crowds: 3, authenticity: 3, comfort: 4 },
+    consolidation: { crowds: 4, authenticity: 2, comfort: 5 },
+    stagnation: { crowds: 5, authenticity: 1, comfort: 5 },
+    decline: { crowds: 2, authenticity: 2, comfort: 3 },
+    rejuvenation: { crowds: 3, authenticity: 3, comfort: 4 }
+};
+
+const QUIZ_QUESTIONS = [
+    {
+        key: 'crowds',
+        label: 'How do you feel about crowds?',
+        options: [
+            { value: 1, label: 'I want places to myself' },
+            { value: 2, label: 'A few fellow travelers are fine' },
+            { value: 3, label: 'Some buzz is good' },
+            { value: 5, label: 'I love lively hotspots' }
+        ]
+    },
+    {
+        key: 'comfort',
+        label: 'Comfort or adventure?',
+        options: [
+            { value: 1, label: 'I’ll rough it happily' },
+            { value: 2, label: 'Basic guesthouses are fine' },
+            { value: 4, label: 'Comfortable hotels, please' },
+            { value: 5, label: 'Full resort comfort' }
+        ]
+    },
+    {
+        key: 'authenticity',
+        label: 'How local do you want it?',
+        options: [
+            { value: 5, label: 'Untouched local culture' },
+            { value: 4, label: 'Mostly local, some tourism' },
+            { value: 2, label: 'Tourist-friendly is fine' },
+            { value: 1, label: 'Built for visitors works for me' }
+        ]
+    },
+    {
+        key: 'maxHours',
+        label: 'How far will you fly?',
+        options: [
+            { value: 3, label: 'Short hops (~3h)' },
+            { value: 6, label: 'Medium (~6h)' },
+            { value: 9, label: 'Long haul (~9h)' },
+            { value: 99, label: 'Anywhere on Earth' }
+        ]
+    },
+    {
+        key: 'weather',
+        label: 'What weather are you after?',
+        options: [
+            { value: 'warm', label: 'Warm & sunny' },
+            { value: 'cool', label: 'Cool & crisp' },
+            { value: 'any', label: 'No preference' }
+        ]
+    }
+];
+
+let quizPrefs = null;
+
+function loadQuizPrefs() {
+    try {
+        const stored = localStorage.getItem('talcQuizPrefs');
+        if (stored) quizPrefs = JSON.parse(stored);
+    } catch (e) { /* private mode / corrupt data */ }
+}
+
+// Rough warm/cool signal from the Köppen zone's first letter(s)
+function zoneWarmth(zone) {
+    if (!zone) return 'mild';
+    if (zone[0] === 'A' || zone === 'BWh' || zone === 'BSh') return 'warm';
+    if (zone[0] === 'D' || zone[0] === 'E' || zone === 'Cfc') return 'cool';
+    return 'mild';
+}
+
+// Score every unvisited destination against the saved quiz answers.
+// Returns the top matches with a human-readable "because" line.
+function getQuizMatches(limit = 6) {
+    if (!quizPrefs) return [];
+    const visitedRefs = visitedList.map(item => ({
+        phase: (item.phase || '').toLowerCase(),
+        country: (item.country || '').toLowerCase(),
+        type: item.type,
+        name: item.name
+    }));
+
+    return allDestinations
+        .filter(d => !d.visited)
+        .map(dest => {
+            const stage = STAGE_SCORES[dest.phase] || STAGE_SCORES.development;
+            const travel = getTravelInfo(dest);
+            const hours = estimateFlightHoursValue(travel.km);
+            const reasons = [];
+
+            // Stage fit: 0 (opposite tastes) .. 12 (exact match)
+            let score = 12 - Math.abs(quizPrefs.crowds - stage.crowds)
+                           - Math.abs(quizPrefs.comfort - stage.comfort)
+                           - Math.abs(quizPrefs.authenticity - stage.authenticity);
+            if (Math.abs(quizPrefs.crowds - stage.crowds) <= 1) {
+                reasons.push(quizPrefs.crowds <= 2 ? 'low crowds' : 'the buzz you like');
+            }
+
+            // Flight-time fit
+            if (hours <= quizPrefs.maxHours) {
+                score += 4;
+                reasons.push(`${travel.timeLabel.replace(' flight', '')} away`);
+            } else if (hours <= quizPrefs.maxHours + 3) {
+                score += 1;
+            } else {
+                score -= 4;
+            }
+            if (travel.nonstop) {
+                score += 2;
+                reasons.push('nonstop flight');
+            }
+
+            // Weather fit
+            if (quizPrefs.weather !== 'any' && dest.climate) {
+                const warmth = zoneWarmth(dest.climate.zone);
+                if (warmth === quizPrefs.weather) {
+                    score += 3;
+                    reasons.push(quizPrefs.weather === 'warm' ? 'warm weather' : 'cool weather');
+                } else if (warmth !== 'mild') {
+                    score -= 2;
+                }
+            }
+
+            // Nudge toward places similar to where they've already been
+            let similar = 0;
+            visitedRefs.forEach(ref => {
+                if (dest.displayName === ref.name) return;
+                similar = Math.max(similar, similarityScore(dest, ref));
+            });
+            score += similar * 0.5;
+
+            return { dest, travel, score, because: reasons.slice(0, 3).join(' · ') };
+        })
+        .sort((a, b) => b.score - a.score)
+        .slice(0, limit);
+}
+
+function renderQuizMatches() {
+    const el = document.getElementById('quizMatches');
+    if (!el) return;
+    if (!quizPrefs || allDestinations.length === 0) {
+        el.innerHTML = '';
+        return;
+    }
+    const matches = getQuizMatches();
+    if (matches.length === 0) {
+        el.innerHTML = '';
+        return;
+    }
+    el.innerHTML = `
+        <h3 class="personalized-heading">Your matches — from your travel profile
+            <button class="quiz-retake-btn" onclick="openQuizModal()">Retake quiz</button>
+        </h3>
+        <div class="trip-finder-results">${matches.map(m => `
+            <div class="trip-card" data-dest-index="${m.dest.destIndex}">
+                <div class="trip-card-top">
+                    <h3>${escapeHTML(m.dest.displayName)}</h3>
+                    ${m.travel.nonstop ? `<span class="nonstop-badge">✈️ Nonstop from ${escapeHTML(departureCity.code)}</span>` : ''}
+                </div>
+                <p class="trip-card-country">${escapeHTML(m.dest.displayCountry)}</p>
+                <span class="trip-card-stage ${m.dest.phase}">${escapeHTML(m.dest.displayPhase)}</span>
+                ${m.because ? `<p class="trip-card-because">Matches your profile: ${escapeHTML(m.because)}</p>` : ''}
+                <p class="trip-card-travel">${m.travel.timeLabel} · ${m.travel.kmLabel} from ${escapeHTML(departureCity.name)}</p>
+                <div class="trip-card-actions">
+                    <button class="trip-card-map-btn">See on map</button>
+                    <button class="trip-card-trip-btn" title="Add to trip">${isInActiveTrip(m.dest) ? '✓ In trip' : '+ Trip'}</button>
+                    <a class="trip-card-flights-link" href="${m.travel.links.google}" target="_blank" rel="noopener">Find flights ↗</a>
+                </div>
+            </div>
+        `).join('')}</div>
+    `;
+}
+
+function openQuizModal() {
+    const modal = document.getElementById('quizModal');
+    const body = document.getElementById('quizBody');
+    if (!modal || !body) return;
+    body.innerHTML = `
+        <h2>Build your travel profile</h2>
+        <p class="quiz-intro">Five quick questions — we'll score all ${allDestinations.length || '800+'} destinations against your answers.</p>
+        ${QUIZ_QUESTIONS.map(q => `
+            <div class="quiz-question" data-key="${q.key}">
+                <h4>${q.label}</h4>
+                <div class="quiz-options">
+                    ${q.options.map(o => `
+                        <button class="quiz-option${quizPrefs && String(quizPrefs[q.key]) === String(o.value) ? ' selected' : ''}" data-value="${o.value}">${o.label}</button>
+                    `).join('')}
+                </div>
+            </div>
+        `).join('')}
+        <button id="quizSubmitBtn" class="quiz-submit-btn">Show my matches</button>
+        <p id="quizError" class="quiz-error hidden">Please answer every question.</p>
+    `;
+
+    body.querySelectorAll('.quiz-option').forEach(btn => {
+        btn.addEventListener('click', function() {
+            this.closest('.quiz-options').querySelectorAll('.quiz-option').forEach(b => b.classList.remove('selected'));
+            this.classList.add('selected');
+        });
+    });
+    body.querySelector('#quizSubmitBtn').addEventListener('click', function() {
+        const answers = {};
+        let complete = true;
+        body.querySelectorAll('.quiz-question').forEach(qEl => {
+            const selected = qEl.querySelector('.quiz-option.selected');
+            if (!selected) { complete = false; return; }
+            const raw = selected.dataset.value;
+            answers[qEl.dataset.key] = isNaN(parseFloat(raw)) ? raw : parseFloat(raw);
+        });
+        if (!complete) {
+            body.querySelector('#quizError').classList.remove('hidden');
+            return;
+        }
+        quizPrefs = answers;
+        try { localStorage.setItem('talcQuizPrefs', JSON.stringify(quizPrefs)); } catch (e) { /* private mode */ }
+        closeQuizModal();
+        renderQuizMatches();
+        document.getElementById('quizMatches').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+
+    modal.classList.add('active');
+}
+
+function closeQuizModal() {
+    document.getElementById('quizModal').classList.remove('active');
+}
+
+// Close quiz modal on outside click (Escape is handled with the other modals)
+document.addEventListener('click', function(e) {
+    const modal = document.getElementById('quizModal');
+    if (e.target === modal) closeQuizModal();
+});
 
 // ===== CASE STUDIES FUNCTIONALITY =====
 
